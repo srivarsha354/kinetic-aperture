@@ -205,6 +205,79 @@ class Shockwave {
     ctx.beginPath();
     ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
     ctx.stroke();
+    // Lower control levers & rising water in Level 2+
+    if (this.level >= 2) {
+      this.drawLowerLeversAndWater(ctx);
+    }
+
+    ctx.restore();
+  }
+
+  drawLowerLeversAndWater(ctx) {
+    const t = this.environment.time;
+    const leverPositions = [this.width * 0.14, this.width * 0.86];
+
+    // Draw lower brass control levers
+    for (let i = 0; i < leverPositions.length; i++) {
+      const lx = leverPositions[i];
+      const ly = this.height * 0.92;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.fillStyle = "#252c3d";
+      ctx.strokeStyle = "#d9a05b";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-22, 0, 44, 18);
+      ctx.strokeRect(-22, 0, 44, 18);
+
+      const tilt = Math.sin(t * 1.2 + i) * 0.35;
+      ctx.rotate(tilt);
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -44);
+      ctx.stroke();
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(0, -46, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Animated rising water surface
+    const maxWaterH = this.height * 0.34;
+    const waterH = (clamp(this.waterLevel, 0, 100) / 100) * maxWaterH;
+    const baseY = this.height - waterH;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, this.height);
+    for (let x = 0; x <= this.width; x += 24) {
+      const wave1 = Math.sin(x * 0.018 + t * 2.2) * 5;
+      const wave2 = Math.cos(x * 0.032 - t * 1.6) * 3;
+      ctx.lineTo(x, baseY + wave1 + wave2);
+    }
+    ctx.lineTo(this.width, this.height);
+    ctx.closePath();
+
+    const waterGrad = ctx.createLinearGradient(0, baseY, 0, this.height);
+    waterGrad.addColorStop(0, "rgba(45, 212, 191, 0.38)");
+    waterGrad.addColorStop(0.35, "rgba(14, 116, 144, 0.55)");
+    waterGrad.addColorStop(1, "rgba(12, 74, 110, 0.78)");
+    ctx.fillStyle = waterGrad;
+    ctx.fill();
+
+    // Foam crest highlight
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.6)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= this.width; x += 24) {
+      const wave1 = Math.sin(x * 0.018 + t * 2.2) * 5;
+      const wave2 = Math.cos(x * 0.032 - t * 1.6) * 3;
+      if (x === 0) ctx.moveTo(x, baseY + wave1 + wave2);
+      else ctx.lineTo(x, baseY + wave1 + wave2);
+    }
+    ctx.stroke();
     ctx.restore();
   }
 }
@@ -265,6 +338,79 @@ class Entity {
       ctx.fill();
     }
 
+    // Lower control levers & rising water in Level 2+
+    if (this.level >= 2) {
+      this.drawLowerLeversAndWater(ctx);
+    }
+
+    ctx.restore();
+  }
+
+  drawLowerLeversAndWater(ctx) {
+    const t = this.environment.time;
+    const leverPositions = [this.width * 0.14, this.width * 0.86];
+
+    // Draw lower brass control levers
+    for (let i = 0; i < leverPositions.length; i++) {
+      const lx = leverPositions[i];
+      const ly = this.height * 0.92;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.fillStyle = "#252c3d";
+      ctx.strokeStyle = "#d9a05b";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-22, 0, 44, 18);
+      ctx.strokeRect(-22, 0, 44, 18);
+
+      const tilt = Math.sin(t * 1.2 + i) * 0.35;
+      ctx.rotate(tilt);
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -44);
+      ctx.stroke();
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(0, -46, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Animated rising water surface
+    const maxWaterH = this.height * 0.34;
+    const waterH = (clamp(this.waterLevel, 0, 100) / 100) * maxWaterH;
+    const baseY = this.height - waterH;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, this.height);
+    for (let x = 0; x <= this.width; x += 24) {
+      const wave1 = Math.sin(x * 0.018 + t * 2.2) * 5;
+      const wave2 = Math.cos(x * 0.032 - t * 1.6) * 3;
+      ctx.lineTo(x, baseY + wave1 + wave2);
+    }
+    ctx.lineTo(this.width, this.height);
+    ctx.closePath();
+
+    const waterGrad = ctx.createLinearGradient(0, baseY, 0, this.height);
+    waterGrad.addColorStop(0, "rgba(45, 212, 191, 0.38)");
+    waterGrad.addColorStop(0.35, "rgba(14, 116, 144, 0.55)");
+    waterGrad.addColorStop(1, "rgba(12, 74, 110, 0.78)");
+    ctx.fillStyle = waterGrad;
+    ctx.fill();
+
+    // Foam crest highlight
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.6)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= this.width; x += 24) {
+      const wave1 = Math.sin(x * 0.018 + t * 2.2) * 5;
+      const wave2 = Math.cos(x * 0.032 - t * 1.6) * 3;
+      if (x === 0) ctx.moveTo(x, baseY + wave1 + wave2);
+      else ctx.lineTo(x, baseY + wave1 + wave2);
+    }
+    ctx.stroke();
     ctx.restore();
   }
 }
@@ -485,6 +631,79 @@ class Aperture {
     }
 
     ctx.restore();
+    // Lower control levers & rising water in Level 2+
+    if (this.level >= 2) {
+      this.drawLowerLeversAndWater(ctx);
+    }
+
+    ctx.restore();
+  }
+
+  drawLowerLeversAndWater(ctx) {
+    const t = this.environment.time;
+    const leverPositions = [this.width * 0.14, this.width * 0.86];
+
+    // Draw lower brass control levers
+    for (let i = 0; i < leverPositions.length; i++) {
+      const lx = leverPositions[i];
+      const ly = this.height * 0.92;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.fillStyle = "#252c3d";
+      ctx.strokeStyle = "#d9a05b";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-22, 0, 44, 18);
+      ctx.strokeRect(-22, 0, 44, 18);
+
+      const tilt = Math.sin(t * 1.2 + i) * 0.35;
+      ctx.rotate(tilt);
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -44);
+      ctx.stroke();
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(0, -46, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Animated rising water surface
+    const maxWaterH = this.height * 0.34;
+    const waterH = (clamp(this.waterLevel, 0, 100) / 100) * maxWaterH;
+    const baseY = this.height - waterH;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, this.height);
+    for (let x = 0; x <= this.width; x += 24) {
+      const wave1 = Math.sin(x * 0.018 + t * 2.2) * 5;
+      const wave2 = Math.cos(x * 0.032 - t * 1.6) * 3;
+      ctx.lineTo(x, baseY + wave1 + wave2);
+    }
+    ctx.lineTo(this.width, this.height);
+    ctx.closePath();
+
+    const waterGrad = ctx.createLinearGradient(0, baseY, 0, this.height);
+    waterGrad.addColorStop(0, "rgba(45, 212, 191, 0.38)");
+    waterGrad.addColorStop(0.35, "rgba(14, 116, 144, 0.55)");
+    waterGrad.addColorStop(1, "rgba(12, 74, 110, 0.78)");
+    ctx.fillStyle = waterGrad;
+    ctx.fill();
+
+    // Foam crest highlight
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.6)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= this.width; x += 24) {
+      const wave1 = Math.sin(x * 0.018 + t * 2.2) * 5;
+      const wave2 = Math.cos(x * 0.032 - t * 1.6) * 3;
+      if (x === 0) ctx.moveTo(x, baseY + wave1 + wave2);
+      else ctx.lineTo(x, baseY + wave1 + wave2);
+    }
+    ctx.stroke();
     ctx.restore();
   }
 }
@@ -605,6 +824,79 @@ class Environment {
     ctx.arc(0, 0, radius * 0.16, 0, Math.PI * 2);
     ctx.fill();
 
+    // Lower control levers & rising water in Level 2+
+    if (this.level >= 2) {
+      this.drawLowerLeversAndWater(ctx);
+    }
+
+    ctx.restore();
+  }
+
+  drawLowerLeversAndWater(ctx) {
+    const t = this.environment.time;
+    const leverPositions = [this.width * 0.14, this.width * 0.86];
+
+    // Draw lower brass control levers
+    for (let i = 0; i < leverPositions.length; i++) {
+      const lx = leverPositions[i];
+      const ly = this.height * 0.92;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.fillStyle = "#252c3d";
+      ctx.strokeStyle = "#d9a05b";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-22, 0, 44, 18);
+      ctx.strokeRect(-22, 0, 44, 18);
+
+      const tilt = Math.sin(t * 1.2 + i) * 0.35;
+      ctx.rotate(tilt);
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -44);
+      ctx.stroke();
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(0, -46, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Animated rising water surface
+    const maxWaterH = this.height * 0.34;
+    const waterH = (clamp(this.waterLevel, 0, 100) / 100) * maxWaterH;
+    const baseY = this.height - waterH;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, this.height);
+    for (let x = 0; x <= this.width; x += 24) {
+      const wave1 = Math.sin(x * 0.018 + t * 2.2) * 5;
+      const wave2 = Math.cos(x * 0.032 - t * 1.6) * 3;
+      ctx.lineTo(x, baseY + wave1 + wave2);
+    }
+    ctx.lineTo(this.width, this.height);
+    ctx.closePath();
+
+    const waterGrad = ctx.createLinearGradient(0, baseY, 0, this.height);
+    waterGrad.addColorStop(0, "rgba(45, 212, 191, 0.38)");
+    waterGrad.addColorStop(0.35, "rgba(14, 116, 144, 0.55)");
+    waterGrad.addColorStop(1, "rgba(12, 74, 110, 0.78)");
+    ctx.fillStyle = waterGrad;
+    ctx.fill();
+
+    // Foam crest highlight
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.6)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= this.width; x += 24) {
+      const wave1 = Math.sin(x * 0.018 + t * 2.2) * 5;
+      const wave2 = Math.cos(x * 0.032 - t * 1.6) * 3;
+      if (x === 0) ctx.moveTo(x, baseY + wave1 + wave2);
+      else ctx.lineTo(x, baseY + wave1 + wave2);
+    }
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -662,6 +954,79 @@ class Environment {
     ctx.arc(0, 0, 7, 0, Math.PI * 2);
     ctx.fill();
 
+    // Lower control levers & rising water in Level 2+
+    if (this.level >= 2) {
+      this.drawLowerLeversAndWater(ctx);
+    }
+
+    ctx.restore();
+  }
+
+  drawLowerLeversAndWater(ctx) {
+    const t = this.environment.time;
+    const leverPositions = [this.width * 0.14, this.width * 0.86];
+
+    // Draw lower brass control levers
+    for (let i = 0; i < leverPositions.length; i++) {
+      const lx = leverPositions[i];
+      const ly = this.height * 0.92;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.fillStyle = "#252c3d";
+      ctx.strokeStyle = "#d9a05b";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-22, 0, 44, 18);
+      ctx.strokeRect(-22, 0, 44, 18);
+
+      const tilt = Math.sin(t * 1.2 + i) * 0.35;
+      ctx.rotate(tilt);
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -44);
+      ctx.stroke();
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(0, -46, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Animated rising water surface
+    const maxWaterH = this.height * 0.34;
+    const waterH = (clamp(this.waterLevel, 0, 100) / 100) * maxWaterH;
+    const baseY = this.height - waterH;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, this.height);
+    for (let x = 0; x <= this.width; x += 24) {
+      const wave1 = Math.sin(x * 0.018 + t * 2.2) * 5;
+      const wave2 = Math.cos(x * 0.032 - t * 1.6) * 3;
+      ctx.lineTo(x, baseY + wave1 + wave2);
+    }
+    ctx.lineTo(this.width, this.height);
+    ctx.closePath();
+
+    const waterGrad = ctx.createLinearGradient(0, baseY, 0, this.height);
+    waterGrad.addColorStop(0, "rgba(45, 212, 191, 0.38)");
+    waterGrad.addColorStop(0.35, "rgba(14, 116, 144, 0.55)");
+    waterGrad.addColorStop(1, "rgba(12, 74, 110, 0.78)");
+    ctx.fillStyle = waterGrad;
+    ctx.fill();
+
+    // Foam crest highlight
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.6)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= this.width; x += 24) {
+      const wave1 = Math.sin(x * 0.018 + t * 2.2) * 5;
+      const wave2 = Math.cos(x * 0.032 - t * 1.6) * 3;
+      if (x === 0) ctx.moveTo(x, baseY + wave1 + wave2);
+      else ctx.lineTo(x, baseY + wave1 + wave2);
+    }
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -801,7 +1166,14 @@ class Game {
     this.windState = "STEADY"; // STEADY | GUST | LULL
     this.windTimer = 5;
     this.waterLevel = 42;
+    this.targetWaterLevel = 42;
+    this.waterRiseTimer = 10;
+    this.targetWaterLevel = 42;
+    this.waterRiseTimer = 10;
     this.alignmentProgress = 0;
+    this.waterLevel = 20;
+    this.targetWaterLevel = 20;
+    this.waterRiseTimer = 10;
     this.maxLightTime = 45;
     this.lightRemaining = 45;
     this.highScore = parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10);
@@ -948,6 +1320,10 @@ class Game {
     this.windState = "STEADY"; // STEADY | GUST | LULL
     this.windTimer = 5;
     this.waterLevel = 42;
+    this.targetWaterLevel = 42;
+    this.waterRiseTimer = 10;
+    this.targetWaterLevel = 42;
+    this.waterRiseTimer = 10;
     this.alignmentProgress = 0;
     this.maxLightTime = 60;
     this.lightRemaining = 60;
@@ -983,6 +1359,9 @@ class Game {
   startNextLevel() {
     this.level += 1;
     this.alignmentProgress = 0;
+    this.waterLevel = 20;
+    this.targetWaterLevel = 20;
+    this.waterRiseTimer = 10;
     this.maxLightTime = 45;
     this.lightRemaining = this.maxLightTime;
     this.lowMomentumTimer = 0;
@@ -1177,7 +1556,16 @@ class Game {
       this.aperture.momentum = Math.max(0, this.aperture.momentum - lullDrain * dt);
     }
 
-    this.waterLevel = clamp(this.waterLevel + (this.aperture.constricting ? 4 : -1.2) * dt, 10, 100);
+    if (this.level >= 2) {
+      this.waterRiseTimer -= dt;
+      if (this.waterRiseTimer <= 0) {
+        this.waterRiseTimer = 10;
+        this.targetWaterLevel = Math.min(95, this.targetWaterLevel + 14);
+      }
+      this.waterLevel = lerp(this.waterLevel, this.targetWaterLevel, Math.min(1, dt * 1.5));
+    } else {
+      this.waterLevel = clamp(this.waterLevel + (this.aperture.constricting ? 4 : -1.2) * dt, 10, 100);
+    }
     this.screenShake = Math.max(0, this.screenShake - dt * 35);
     this.aperture.update(dt);
     if (this.level >= 2) {
@@ -1363,6 +1751,79 @@ class Game {
       ctx.lineTo(this.width, y);
       ctx.stroke();
     }
+    // Lower control levers & rising water in Level 2+
+    if (this.level >= 2) {
+      this.drawLowerLeversAndWater(ctx);
+    }
+
+    ctx.restore();
+  }
+
+  drawLowerLeversAndWater(ctx) {
+    const t = this.environment.time;
+    const leverPositions = [this.width * 0.14, this.width * 0.86];
+
+    // Draw lower brass control levers
+    for (let i = 0; i < leverPositions.length; i++) {
+      const lx = leverPositions[i];
+      const ly = this.height * 0.92;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.fillStyle = "#252c3d";
+      ctx.strokeStyle = "#d9a05b";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-22, 0, 44, 18);
+      ctx.strokeRect(-22, 0, 44, 18);
+
+      const tilt = Math.sin(t * 1.2 + i) * 0.35;
+      ctx.rotate(tilt);
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -44);
+      ctx.stroke();
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(0, -46, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Animated rising water surface
+    const maxWaterH = this.height * 0.34;
+    const waterH = (clamp(this.waterLevel, 0, 100) / 100) * maxWaterH;
+    const baseY = this.height - waterH;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, this.height);
+    for (let x = 0; x <= this.width; x += 24) {
+      const wave1 = Math.sin(x * 0.018 + t * 2.2) * 5;
+      const wave2 = Math.cos(x * 0.032 - t * 1.6) * 3;
+      ctx.lineTo(x, baseY + wave1 + wave2);
+    }
+    ctx.lineTo(this.width, this.height);
+    ctx.closePath();
+
+    const waterGrad = ctx.createLinearGradient(0, baseY, 0, this.height);
+    waterGrad.addColorStop(0, "rgba(45, 212, 191, 0.38)");
+    waterGrad.addColorStop(0.35, "rgba(14, 116, 144, 0.55)");
+    waterGrad.addColorStop(1, "rgba(12, 74, 110, 0.78)");
+    ctx.fillStyle = waterGrad;
+    ctx.fill();
+
+    // Foam crest highlight
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.6)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= this.width; x += 24) {
+      const wave1 = Math.sin(x * 0.018 + t * 2.2) * 5;
+      const wave2 = Math.cos(x * 0.032 - t * 1.6) * 3;
+      if (x === 0) ctx.moveTo(x, baseY + wave1 + wave2);
+      else ctx.lineTo(x, baseY + wave1 + wave2);
+    }
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -1425,6 +1886,79 @@ class Game {
       ctx.restore();
     }
 
+    // Lower control levers & rising water in Level 2+
+    if (this.level >= 2) {
+      this.drawLowerLeversAndWater(ctx);
+    }
+
+    ctx.restore();
+  }
+
+  drawLowerLeversAndWater(ctx) {
+    const t = this.environment.time;
+    const leverPositions = [this.width * 0.14, this.width * 0.86];
+
+    // Draw lower brass control levers
+    for (let i = 0; i < leverPositions.length; i++) {
+      const lx = leverPositions[i];
+      const ly = this.height * 0.92;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.fillStyle = "#252c3d";
+      ctx.strokeStyle = "#d9a05b";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-22, 0, 44, 18);
+      ctx.strokeRect(-22, 0, 44, 18);
+
+      const tilt = Math.sin(t * 1.2 + i) * 0.35;
+      ctx.rotate(tilt);
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -44);
+      ctx.stroke();
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(0, -46, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Animated rising water surface
+    const maxWaterH = this.height * 0.34;
+    const waterH = (clamp(this.waterLevel, 0, 100) / 100) * maxWaterH;
+    const baseY = this.height - waterH;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, this.height);
+    for (let x = 0; x <= this.width; x += 24) {
+      const wave1 = Math.sin(x * 0.018 + t * 2.2) * 5;
+      const wave2 = Math.cos(x * 0.032 - t * 1.6) * 3;
+      ctx.lineTo(x, baseY + wave1 + wave2);
+    }
+    ctx.lineTo(this.width, this.height);
+    ctx.closePath();
+
+    const waterGrad = ctx.createLinearGradient(0, baseY, 0, this.height);
+    waterGrad.addColorStop(0, "rgba(45, 212, 191, 0.38)");
+    waterGrad.addColorStop(0.35, "rgba(14, 116, 144, 0.55)");
+    waterGrad.addColorStop(1, "rgba(12, 74, 110, 0.78)");
+    ctx.fillStyle = waterGrad;
+    ctx.fill();
+
+    // Foam crest highlight
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.6)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= this.width; x += 24) {
+      const wave1 = Math.sin(x * 0.018 + t * 2.2) * 5;
+      const wave2 = Math.cos(x * 0.032 - t * 1.6) * 3;
+      if (x === 0) ctx.moveTo(x, baseY + wave1 + wave2);
+      else ctx.lineTo(x, baseY + wave1 + wave2);
+    }
+    ctx.stroke();
     ctx.restore();
   }
 
