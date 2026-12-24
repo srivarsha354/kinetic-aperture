@@ -508,6 +508,29 @@ h2 {
   color: #fb7185;
 }
 
+@media (max-width: 1200px) {
+  #hud {
+    padding: 10px 14px;
+    gap: 10px;
+  }
+  .hud-meter {
+    min-width: 104px;
+    padding: 5px 8px;
+  }
+  .hud-pill {
+    padding: 4px 8px;
+  }
+  .hud-title {
+    font-size: 12px;
+  }
+}
+
+@media (max-height: 760px) {
+  .panel {
+    padding: 24px 28px;
+  }
+}
+
 .capture-toast {
   position: fixed;
   top: 84px;

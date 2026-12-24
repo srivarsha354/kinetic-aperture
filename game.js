@@ -1234,8 +1234,9 @@ class Game {
 
     window.addEventListener("mousemove", (e) => {
       if (this.level >= 2) {
+        const offset = this.getDualOffset();
         const active = e.clientX < this.cx ? this.aperture : this.aperture2;
-        const ax = e.clientX < this.cx ? this.cx - 150 : this.cx + 150;
+        const ax = e.clientX < this.cx ? this.cx - offset : this.cx + offset;
         active.targetAngle = Math.atan2(e.clientY - this.cy, e.clientX - ax);
         if (this.state === "PLAYING") active.triggerFeedback(0.45);
       } else {
@@ -1375,6 +1376,10 @@ class Game {
 
     this.cx = this.width / 2;
     this.cy = this.height / 2;
+  }
+
+  getDualOffset() {
+    return Math.min(180, Math.max(110, this.width * 0.14));
   }
 
   openLevelSelect() {
@@ -1702,9 +1707,10 @@ class Game {
     }
 
     // Silhouette target alignment lock-in (requires alignment + sufficient momentum)
+    const dualOffset = this.getDualOffset();
     const activeApertures = this.level >= 2 ? [
-      { ap: this.aperture, x: this.cx - 150, y: this.cy },
-      { ap: this.aperture2, x: this.cx + 150, y: this.cy }
+      { ap: this.aperture, x: this.cx - dualOffset, y: this.cy },
+      { ap: this.aperture2, x: this.cx + dualOffset, y: this.cy }
     ] : [
       { ap: this.aperture, x: this.cx, y: this.cy }
     ];
@@ -1970,8 +1976,9 @@ class Game {
     for (const p of this.particles) p.draw(ctx);
 
     if (this.level >= 2) {
-      this.aperture.draw(ctx, this.cx - 150, this.cy, this.pulseEnergy >= 100, 1);
-      this.aperture2.draw(ctx, this.cx + 150, this.cy, this.pulseEnergy >= 100, 1);
+      const dualOffset = this.getDualOffset();
+      this.aperture.draw(ctx, this.cx - dualOffset, this.cy, this.pulseEnergy >= 100, 1);
+      this.aperture2.draw(ctx, this.cx + dualOffset, this.cy, this.pulseEnergy >= 100, 1);
     } else {
       this.aperture.draw(ctx, this.cx, this.cy, this.pulseEnergy >= 100, this.level);
     }
