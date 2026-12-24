@@ -11,7 +11,9 @@ const hud = document.getElementById("hud");
 const levelValue = document.getElementById("levelValue");
 const timerValue = document.getElementById("timerValue");
 const lightValue = document.getElementById("lightValue");
+const capturesValue = document.getElementById("capturesValue");
 const scoreValue = document.getElementById("scoreValue");
+const captureToast = document.getElementById("captureToast");
 const windValue = document.getElementById("windValue");
 const waterValue = document.getElementById("waterValue");
 const alignmentValue = document.getElementById("alignmentValue");
@@ -746,6 +748,7 @@ class Game {
     this.shockwaves = [];
 
     this.score = 0;
+    this.captures = 0;
     this.level = 1;
     this.multiplier = 1;
     this.integrity = 100;
@@ -871,6 +874,7 @@ class Game {
     this.shockwaves = [];
 
     this.score = 0;
+    this.captures = 0;
     this.level = 1;
     this.multiplier = 1;
     this.integrity = 100;
@@ -932,6 +936,7 @@ class Game {
     const lightSecs = Math.ceil(clamp(this.lightRemaining, 0, this.maxLightTime));
     lightValue.textContent = `${lightSecs}s`;
     lightValue.style.color = lightSecs <= 12 ? "#f43f5e" : lightSecs <= 22 ? "#fbbf24" : "#f8fafc";
+    capturesValue.textContent = this.captures;
     scoreValue.textContent = this.score;
 
     const windPct = Math.round(clamp(this.windPower, 0, 100));
@@ -954,6 +959,18 @@ class Game {
     hudStartBtn.disabled = this.state === "PLAYING" || this.state === "PAUSED";
     hudPauseBtn.disabled = this.state !== "PLAYING" && this.state !== "PAUSED";
     hudPauseBtn.textContent = this.state === "PAUSED" ? "Resume" : "Pause";
+  }
+
+  showCaptureNotification(message) {
+    captureToast.textContent = message;
+    captureToast.classList.remove("hidden");
+    captureToast.style.animation = "none";
+    void captureToast.offsetWidth; // trigger reflow to restart animation
+    captureToast.style.animation = "";
+    clearTimeout(this.toastTimeout);
+    this.toastTimeout = setTimeout(() => {
+      captureToast.classList.add("hidden");
+    }, 1400);
   }
 
   triggerPulse() {
@@ -1043,19 +1060,23 @@ class Game {
     this.screenShake = Math.max(0, this.screenShake - dt * 35);
     this.aperture.update(dt);
 
-    // Silhouette target alignment lock-in
+    // Silhouette target alignment lock-in (requires alignment + sufficient momentum)
     const sharpness = this.aperture.getSilhouetteSharpness();
-    if (sharpness >= 0.85 && this.aperture.openAmount > 0.4) {
+    if (sharpness >= 0.85 && this.aperture.openAmount > 0.4 && this.aperture.momentum >= 35) {
       this.aperture.alignmentLockProgress = Math.min(1, this.aperture.alignmentLockProgress + dt * 1.6);
       if (this.aperture.alignmentLockProgress >= 1) {
         this.aperture.alignmentLockProgress = 0;
         this.aperture.targetSilhouetteAngle = (Math.random() - 0.5) * Math.PI * 2;
+        this.captures += 1;
         this.sound.capture(this.multiplier + 2);
-        this.score += 100 * this.multiplier;
+        const pts = 100 * this.multiplier;
+        this.score += pts;
         this.alignmentProgress += 34;
         this.lightRemaining = Math.min(this.maxLightTime, this.lightRemaining + 6);
         this.shockwaves.push(new Shockwave(this.cx, this.cy, 150, "#2dd4bf", 4));
-        this.spawnBurst(this.cx, this.cy, "#fbbf24", 22);
+        this.shockwaves.push(new Shockwave(this.cx, this.cy, 210, "#fbbf24", 2.5));
+        this.spawnBurst(this.cx, this.cy, "#fbbf24", 24);
+        this.showCaptureNotification(`SILHOUETTE CAPTURED! +${pts}`);
         if (this.alignmentProgress >= 100) {
           this.alignmentProgress = 0;
           this.level += 1;

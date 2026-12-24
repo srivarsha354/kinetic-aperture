@@ -439,3 +439,29 @@ h2 {
 .secondary-btn:hover {
   background: rgba(255, 255, 255, 0.12);
 }
+
+.capture-toast {
+  position: fixed;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20, 24, 38, 0.92);
+  border: 1px solid #2dd4bf;
+  color: #2dd4bf;
+  padding: 10px 22px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  box-shadow: 0 10px 30px rgba(45, 212, 191, 0.25);
+  z-index: 40;
+  pointer-events: none;
+  animation: toastPop 1.4s ease-out forwards;
+}
+
+@keyframes toastPop {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.92); }
+  15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  80% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -10px) scale(0.96); }
+}
