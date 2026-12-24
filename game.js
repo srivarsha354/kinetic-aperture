@@ -890,6 +890,9 @@ class Game {
     this.elapsed = 0;
     this.screenShake = 0;
 
+    this.aperture.targetSilhouetteAngle = Math.PI * 0.25;
+    this.aperture.alignmentLockProgress = 0;
+
     menuOverlay.classList.add("hidden");
     pauseOverlay.classList.add("hidden");
     gameOverOverlay.classList.add("hidden");
@@ -1091,12 +1094,14 @@ class Game {
 
     this.updateHUD();
 
-    // Spawn logic
-    this.spawnTimer -= dt;
-    if (this.spawnTimer <= 0) {
-      this.spawnEntity();
-      const interval = Math.max(0.28, 1.15 - this.elapsed * 0.012);
-      this.spawnTimer = interval;
+    // Spawn logic (Level 1 is a controlled tutorial room with no hazards)
+    if (this.level > 1) {
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0) {
+        this.spawnEntity();
+        const interval = Math.max(0.28, 1.15 - this.elapsed * 0.012);
+        this.spawnTimer = interval;
+      }
     }
 
     const ringRadius = this.aperture.getCurrentRadius();
@@ -1219,6 +1224,20 @@ class Game {
     for (const p of this.particles) p.draw(ctx);
 
     this.aperture.draw(ctx, this.cx, this.cy, this.pulseEnergy >= 100);
+
+    // Level 1: The First Aperture tutorial prompt
+    if (this.state === "PLAYING" && this.level === 1) {
+      ctx.save();
+      ctx.font = "600 13px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(248, 250, 252, 0.85)";
+      ctx.fillText(
+        "LEVEL 1: THE FIRST APERTURE — Aim with Mouse or ← / → to align with the target silhouette",
+        this.cx,
+        this.height - 28
+      );
+      ctx.restore();
+    }
 
     ctx.restore();
   }
