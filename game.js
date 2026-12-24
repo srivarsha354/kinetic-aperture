@@ -287,6 +287,7 @@ class Aperture {
     this.interactionGlow = 0;
     this.bladeCount = 8;
     this.targetSilhouetteAngle = Math.PI * 0.25;
+    this.targetSilhouetteAngle2 = -Math.PI * 0.75;
     this.alignmentLockProgress = 0; // 0 to 1
     this.momentum = 0; // 0 to 100
   }
@@ -343,7 +344,7 @@ class Aperture {
   draw(ctx, cx, cy, pulseReady) {
     const r = this.getCurrentRadius();
     const gateArc = this.gateHalfArc * this.openAmount;
-    const sharpness = this.getSilhouetteSharpness();
+    const sharpness = this.getSilhouetteSharpness(level);
 
     ctx.save();
     ctx.translate(cx, cy);
@@ -371,35 +372,40 @@ class Aperture {
     ctx.closePath();
     ctx.fill();
 
-    // External target silhouette marker & alignment indicator
+    // External target silhouette marker(s) & alignment indicator
+    const targets = level >= 2 ? [this.targetSilhouetteAngle, this.targetSilhouetteAngle2] : [this.targetSilhouetteAngle];
     const markerR = this.baseRadius + 46;
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = isAligned ? "#2dd4bf" : "rgba(244, 63, 94, 0.75)";
-    ctx.lineWidth = isAligned ? 3.5 : 2;
-    ctx.setLineDash(isAligned ? [] : [5, 5]);
-    ctx.beginPath();
-    ctx.arc(0, 0, markerR, -0.28, 0.28);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Lock-in progress arc when aligned
-    if (this.alignmentLockProgress > 0.02) {
-      ctx.strokeStyle = "#fbbf24";
-      ctx.lineWidth = 4;
+    for (const tAngle of targets) {
+      ctx.save();
+      ctx.rotate(tAngle);
+      const tAligned = Math.abs(angleDiff(this.angle, tAngle)) <= 0.12;
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = tAligned ? "#2dd4bf" : "rgba(244, 63, 94, 0.75)";
+      ctx.lineWidth = tAligned ? 3.5 : 2;
+      ctx.setLineDash(tAligned ? [] : [5, 5]);
       ctx.beginPath();
-      ctx.arc(0, 0, markerR + 7, -0.28, -0.28 + 0.56 * this.alignmentLockProgress);
+      ctx.arc(0, 0, markerR, -0.28, 0.28);
       ctx.stroke();
-    }
+      ctx.setLineDash([]);
 
-    // Target silhouette diamond beacon
-    ctx.fillStyle = isAligned ? "#2dd4bf" : "#f43f5e";
-    ctx.beginPath();
-    ctx.moveTo(markerR + 12, 0);
-    ctx.lineTo(markerR + 4, -6);
-    ctx.lineTo(markerR - 2, 0);
-    ctx.lineTo(markerR + 4, 6);
-    ctx.closePath();
-    ctx.fill();
+      if (tAligned && this.alignmentLockProgress > 0.02) {
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, markerR + 7, -0.28, -0.28 + 0.56 * this.alignmentLockProgress);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = tAligned ? "#2dd4bf" : "#f43f5e";
+      ctx.beginPath();
+      ctx.moveTo(markerR + 12, 0);
+      ctx.lineTo(markerR + 4, -6);
+      ctx.lineTo(markerR - 2, 0);
+      ctx.lineTo(markerR + 4, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
     ctx.restore();
 
     // Rotating iris shutter blades
@@ -659,15 +665,36 @@ class Environment {
     ctx.restore();
   }
 
-  draw(ctx, width, height) {
-    // 1. Atmospheric twilight sky gradient
+  draw(ctx, width, height, level = 1) {
+    // 1. Atmospheric twilight sky gradient (deeper copper-storm palette in Level 2+)
     const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
-    skyGrad.addColorStop(0, "#0f1526");
-    skyGrad.addColorStop(0.45, "#1b253b");
-    skyGrad.addColorStop(0.78, "#2c3548");
-    skyGrad.addColorStop(1, "#3f333a");
+    if (level >= 2) {
+      skyGrad.addColorStop(0, "#0b0e1a");
+      skyGrad.addColorStop(0.45, "#191c30");
+      skyGrad.addColorStop(0.78, "#2b2438");
+      skyGrad.addColorStop(1, "#452c2e");
+    } else {
+      skyGrad.addColorStop(0, "#0f1526");
+      skyGrad.addColorStop(0.45, "#1b253b");
+      skyGrad.addColorStop(0.78, "#2c3548");
+      skyGrad.addColorStop(1, "#3f333a");
+    }
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, width, height);
+
+    // Level 2+ Dual Mechanical Lanes
+    if (level >= 2) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(217, 160, 91, 0.22)";
+      ctx.lineWidth = 2;
+      for (const ry of [0.32, 0.68]) {
+        ctx.beginPath();
+        ctx.moveTo(0, height * ry);
+        ctx.lineTo(width, height * ry);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Soft horizon glow
     const horizonGrad = ctx.createRadialGradient(width * 0.5, height * 0.78, 20, width * 0.5, height * 0.78, width * 0.6);
@@ -1138,7 +1165,7 @@ class Game {
     }
 
     // Silhouette target alignment lock-in (requires alignment + sufficient momentum)
-    const sharpness = this.aperture.getSilhouetteSharpness();
+    const sharpness = this.aperture.getSilhouetteSharpness(this.level);
     if (sharpness >= 0.85 && this.aperture.openAmount > 0.4 && this.aperture.momentum >= 35) {
       this.aperture.alignmentLockProgress = Math.min(1, this.aperture.alignmentLockProgress + dt * 1.6);
       if (this.aperture.alignmentLockProgress >= 1) {
@@ -1299,7 +1326,7 @@ class Game {
       ctx.translate(sx, sy);
     }
 
-    this.environment.draw(ctx, this.width, this.height);
+    this.environment.draw(ctx, this.width, this.height, this.level);
 
     // Light fading darkness overlay
     const lightRatio = clamp(this.lightRemaining / this.maxLightTime, 0, 1);
@@ -1316,7 +1343,7 @@ class Game {
     for (const ent of this.entities) ent.draw(ctx);
     for (const p of this.particles) p.draw(ctx);
 
-    this.aperture.draw(ctx, this.cx, this.cy, this.pulseEnergy >= 100);
+    this.aperture.draw(ctx, this.cx, this.cy, this.pulseEnergy >= 100, this.level);
 
     // Level 1: The First Aperture interactive tutorial (one instruction at a time)
     if (this.state === "PLAYING" && this.level === 1) {
