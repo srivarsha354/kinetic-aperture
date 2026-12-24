@@ -255,13 +255,17 @@ class Aperture {
   constructor() {
     this.angle = 0;
     this.targetAngle = 0;
+    this.angularVelocity = 0;
     this.rotateDir = 0; // -1 left, 1 right, 0 none
-    this.angularSpeed = 3.6; // radians per second for keyboard rotation
-    this.openAmount = 1; // 1 = wide open gate, 0 = constricted/closed
+    this.angularAccel = 14;
+    this.openAmount = 1; // 1 = wide open iris, 0 = closed iris
+    this.bladeVelocity = 0;
     this.constricting = false;
-    this.baseRadius = 64;
-    this.gateHalfArc = 0.52; // ~60 degree open gate when openAmount == 1
+    this.baseRadius = 72;
+    this.gateHalfArc = 0.52;
     this.interactionGlow = 0;
+    this.bladeCount = 8;
+    this.targetSilhouetteAngle = Math.PI * 0.25;
   }
 
   triggerFeedback(amount = 1) {
@@ -269,17 +273,35 @@ class Aperture {
   }
 
   update(dt) {
+    // Momentum-crank rotational physics
     if (this.rotateDir !== 0) {
-      this.targetAngle += this.rotateDir * this.angularSpeed * dt;
+      this.angularVelocity += this.rotateDir * this.angularAccel * dt;
+      this.targetAngle = this.angle;
       this.triggerFeedback(0.75);
+    } else {
+      const diff = angleDiff(this.angle, this.targetAngle);
+      this.angularVelocity += diff * 26 * dt;
     }
 
-    const diff = angleDiff(this.angle, this.targetAngle);
-    this.angle += diff * Math.min(1, dt * 18);
+    this.angularVelocity *= Math.pow(0.06, dt); // smooth mechanical damping
+    this.angle += this.angularVelocity * dt;
+    if (this.rotateDir !== 0) {
+      this.targetAngle = this.angle;
+    }
 
-    const targetOpen = this.constricting ? 0 : 1;
-    this.openAmount = lerp(this.openAmount, targetOpen, Math.min(1, dt * 18));
+    // Spring-damped iris blade opening/closing
+    const targetOpen = this.constricting ? 0.12 : 1;
+    const openDiff = targetOpen - this.openAmount;
+    this.bladeVelocity += openDiff * 48 * dt;
+    this.bladeVelocity *= Math.pow(0.02, dt);
+    this.openAmount = clamp(this.openAmount + this.bladeVelocity * dt, 0.08, 1);
+
     this.interactionGlow = Math.max(0, this.interactionGlow - dt * 2.8);
+  }
+
+  getSilhouetteSharpness() {
+    const diff = Math.abs(angleDiff(this.angle, this.targetSilhouetteAngle));
+    return clamp(1 - diff / 0.65, 0, 1);
   }
 
   getCurrentRadius() {
@@ -295,42 +317,82 @@ class Aperture {
   draw(ctx, cx, cy, pulseReady) {
     const r = this.getCurrentRadius();
     const gateArc = this.gateHalfArc * this.openAmount;
+    const sharpness = this.getSilhouetteSharpness();
 
     ctx.save();
     ctx.translate(cx, cy);
 
-    // Inner core glow
-    const coreGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
-    coreGrad.addColorStop(0, pulseReady ? "#fbbf24" : "#38bdf8");
-    coreGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
-    ctx.fillStyle = coreGrad;
+    // Outer brass housing ring
+    ctx.strokeStyle = "#8a6642";
+    ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.arc(0, 0, this.baseRadius + 14, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Central silhouette projection (sharpens when aligned)
+    ctx.save();
+    ctx.rotate(this.targetSilhouetteAngle);
+    ctx.globalAlpha = 0.25 + sharpness * 0.75;
+    ctx.fillStyle = sharpness > 0.85 ? "#fbbf24" : "#38bdf8";
+    ctx.shadowBlur = sharpness > 0.85 ? 18 : 4;
+    ctx.shadowColor = sharpness > 0.85 ? "#fbbf24" : "#38bdf8";
+    ctx.beginPath();
+    ctx.moveTo(16, 0);
+    ctx.lineTo(-8, -11);
+    ctx.lineTo(-4, 0);
+    ctx.lineTo(-8, 11);
+    ctx.closePath();
     ctx.fill();
+    ctx.restore();
 
-    // Inner core ring
-    ctx.strokeStyle = pulseReady ? "#fbbf24" : "#38bdf8";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, 14, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Aperture shutter ring
+    // Rotating iris shutter blades
+    ctx.save();
     ctx.rotate(this.angle);
-    ctx.lineCap = "round";
 
-    // Armored shutter arc (everything outside the gate)
-    const startAngle = gateArc;
-    const endAngle = Math.PI * 2 - gateArc;
+    for (let i = 0; i < this.bladeCount; i++) {
+      const bladeAngle = (i * Math.PI * 2) / this.bladeCount;
+      ctx.save();
+      ctx.rotate(bladeAngle);
 
-    ctx.shadowBlur = 16;
-    ctx.shadowColor = this.constricting ? "#f43f5e" : "#38bdf8";
-    ctx.strokeStyle = this.constricting ? "#fb7185" : "#e2e8f0";
-    ctx.lineWidth = 10;
+      const pivotR = this.baseRadius + 6;
+      const swing = lerp(0.55, 0.05, this.openAmount);
+      ctx.translate(pivotR, 0);
+      ctx.rotate(swing);
 
+      ctx.fillStyle = this.constricting ? "#3b232e" : "#252c3d";
+      ctx.strokeStyle = this.constricting ? "#fb7185" : "#d9a05b";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.quadraticCurveTo(-26, -24, -46, -4);
+      ctx.lineTo(-34, 14);
+      ctx.quadraticCurveTo(-14, 12, 0, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Brass pivot rivet
+      ctx.fillStyle = "#d9a05b";
+      ctx.beginPath();
+      ctx.arc(-4, 0, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // Momentum-crank arm & counterweight
+    ctx.save();
+    ctx.strokeStyle = "#d9a05b";
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.arc(0, 0, r, startAngle, endAngle);
+    ctx.moveTo(this.baseRadius + 14, 0);
+    ctx.lineTo(this.baseRadius + 30, 0);
     ctx.stroke();
+    ctx.fillStyle = pulseReady ? "#fbbf24" : "#e2e8f0";
+    ctx.beginPath();
+    ctx.arc(this.baseRadius + 32, 0, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
     // Gate guide markers & interactive aim indicator
     if (this.openAmount > 0.2) {
@@ -342,7 +404,6 @@ class Aperture {
       ctx.arc(0, 0, r, -gateArc, gateArc);
       ctx.stroke();
 
-      // Directional aim pointer
       ctx.fillStyle = this.interactionGlow > 0.15 ? "#fbbf24" : "#38bdf8";
       ctx.beginPath();
       ctx.moveTo(r + 14, 0);
@@ -352,7 +413,6 @@ class Aperture {
       ctx.fill();
     }
 
-    // Subtle outer interaction halo
     if (this.interactionGlow > 0.05) {
       ctx.strokeStyle = `rgba(94, 234, 212, ${this.interactionGlow * 0.35})`;
       ctx.lineWidth = 2;
@@ -361,6 +421,7 @@ class Aperture {
       ctx.stroke();
     }
 
+    ctx.restore();
     ctx.restore();
   }
 }
