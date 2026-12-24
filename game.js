@@ -8,10 +8,19 @@ const ctx = canvas.getContext("2d");
 
 // UI Elements
 const hud = document.getElementById("hud");
+const levelValue = document.getElementById("levelValue");
+const timerValue = document.getElementById("timerValue");
 const scoreValue = document.getElementById("scoreValue");
-const multiplierValue = document.getElementById("multiplierValue");
-const integrityBar = document.getElementById("integrityBar");
-const pulseBar = document.getElementById("pulseBar");
+const windValue = document.getElementById("windValue");
+const waterValue = document.getElementById("waterValue");
+const alignmentValue = document.getElementById("alignmentValue");
+const windBar = document.getElementById("windBar");
+const waterBar = document.getElementById("waterBar");
+const alignmentBar = document.getElementById("alignmentBar");
+
+const hudStartBtn = document.getElementById("hudStartBtn");
+const hudPauseBtn = document.getElementById("hudPauseBtn");
+const hudRestartBtn = document.getElementById("hudRestartBtn");
 const muteBtn = document.getElementById("muteBtn");
 
 const menuOverlay = document.getElementById("menuOverlay");
@@ -605,9 +614,13 @@ class Game {
     this.shockwaves = [];
 
     this.score = 0;
+    this.level = 1;
     this.multiplier = 1;
     this.integrity = 100;
     this.pulseEnergy = 0;
+    this.windPower = 62;
+    this.waterLevel = 42;
+    this.alignmentProgress = 0;
     this.highScore = parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10);
 
     this.spawnTimer = 0;
@@ -674,6 +687,13 @@ class Game {
     restartPauseBtn.addEventListener("click", () => this.start());
     resumeBtn.addEventListener("click", () => this.resume());
 
+    hudStartBtn.addEventListener("click", () => this.start());
+    hudPauseBtn.addEventListener("click", () => {
+      if (this.state === "PLAYING") this.pause();
+      else if (this.state === "PAUSED") this.resume();
+    });
+    hudRestartBtn.addEventListener("click", () => this.start());
+
     muteBtn.addEventListener("click", () => {
       const muted = this.sound.toggleMute();
       muteBtn.textContent = muted ? "🔇" : "🔊";
@@ -700,9 +720,13 @@ class Game {
     this.shockwaves = [];
 
     this.score = 0;
+    this.level = 1;
     this.multiplier = 1;
     this.integrity = 100;
     this.pulseEnergy = 35;
+    this.windPower = 62;
+    this.waterLevel = 42;
+    this.alignmentProgress = 0;
     this.spawnTimer = 0.5;
     this.elapsed = 0;
     this.screenShake = 0;
@@ -710,7 +734,6 @@ class Game {
     menuOverlay.classList.add("hidden");
     pauseOverlay.classList.add("hidden");
     gameOverOverlay.classList.add("hidden");
-    hud.classList.remove("hidden");
 
     this.updateHUD();
   }
@@ -718,12 +741,14 @@ class Game {
   pause() {
     this.state = "PAUSED";
     pauseOverlay.classList.remove("hidden");
+    this.updateHUD();
   }
 
   resume() {
     this.state = "PLAYING";
     pauseOverlay.classList.add("hidden");
     this.lastTime = performance.now();
+    this.updateHUD();
   }
 
   gameOver() {
@@ -736,8 +761,8 @@ class Game {
     finalHighScore.textContent = this.highScore;
     this.updateHighScoreUI();
 
-    hud.classList.add("hidden");
     gameOverOverlay.classList.remove("hidden");
+    this.updateHUD();
   }
 
   updateHighScoreUI() {
@@ -745,10 +770,27 @@ class Game {
   }
 
   updateHUD() {
+    levelValue.textContent = this.level;
+    const mins = String(Math.floor(this.elapsed / 60)).padStart(2, "0");
+    const secs = String(Math.floor(this.elapsed % 60)).padStart(2, "0");
+    timerValue.textContent = `${mins}:${secs}`;
     scoreValue.textContent = this.score;
-    multiplierValue.textContent = `x${this.multiplier}`;
-    integrityBar.style.width = `${clamp(this.integrity, 0, 100)}%`;
-    pulseBar.style.width = `${clamp(this.pulseEnergy, 0, 100)}%`;
+
+    const windPct = Math.round(clamp(this.windPower, 0, 100));
+    const waterPct = Math.round(clamp(this.waterLevel, 0, 100));
+    const alignPct = Math.round(clamp(this.alignmentProgress, 0, 100));
+
+    windValue.textContent = `${windPct}%`;
+    waterValue.textContent = `${waterPct}%`;
+    alignmentValue.textContent = `${alignPct}%`;
+
+    windBar.style.width = `${windPct}%`;
+    waterBar.style.width = `${waterPct}%`;
+    alignmentBar.style.width = `${alignPct}%`;
+
+    hudStartBtn.disabled = this.state === "PLAYING" || this.state === "PAUSED";
+    hudPauseBtn.disabled = this.state !== "PLAYING" && this.state !== "PAUSED";
+    hudPauseBtn.textContent = this.state === "PAUSED" ? "Resume" : "Pause";
   }
 
   triggerPulse() {
@@ -801,8 +843,11 @@ class Game {
     if (this.state !== "PLAYING") return;
 
     this.elapsed += dt;
+    this.windPower = 60 + Math.sin(this.elapsed * 0.7) * 22 + Math.cos(this.elapsed * 0.3) * 10;
+    this.waterLevel = clamp(this.waterLevel + (this.aperture.constricting ? 4 : -1.2) * dt, 10, 100);
     this.screenShake = Math.max(0, this.screenShake - dt * 35);
     this.aperture.update(dt);
+    this.updateHUD();
 
     // Spawn logic
     this.spawnTimer -= dt;
@@ -850,6 +895,12 @@ class Game {
           this.score += 50 * this.multiplier;
           this.multiplier = Math.min(12, this.multiplier + 1);
           this.pulseEnergy = Math.min(100, this.pulseEnergy + 14);
+          this.alignmentProgress += 20;
+          if (this.alignmentProgress >= 100) {
+            this.alignmentProgress = 0;
+            this.level += 1;
+            this.sound.pulse();
+          }
           this.shockwaves.push(new Shockwave(this.cx, this.cy, 95, "#38bdf8", 3));
           this.spawnBurst(this.cx, this.cy, "#38bdf8", 16);
         } else {

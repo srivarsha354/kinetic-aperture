@@ -45,69 +45,173 @@ body {
   top: 0;
   left: 0;
   width: 100%;
-  padding: 18px 24px;
+  padding: 14px 20px;
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  pointer-events: none;
-  z-index: 10;
-}
-
-.hud-top {
-  display: flex;
-  gap: 28px;
   align-items: center;
+  gap: 16px;
+  background: linear-gradient(180deg, rgba(15, 21, 38, 0.9) 0%, rgba(15, 21, 38, 0.45) 75%, rgba(15, 21, 38, 0) 100%);
+  pointer-events: none;
+  z-index: 30;
   flex-wrap: wrap;
 }
 
-.hud-stat {
+.hud-left,
+.hud-center,
+.hud-actions {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 14px;
 }
 
-.hud-stat .label {
-  font-size: 11px;
+.hud-title-block {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 10px;
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.hud-badge {
+  font-size: 10px;
+  font-weight: 800;
   letter-spacing: 0.14em;
-  color: var(--text-muted);
-  font-weight: 600;
+  color: #0f1526;
+  background: var(--brass);
+  padding: 3px 7px;
+  border-radius: 5px;
 }
 
-.hud-stat .value {
-  font-size: 24px;
+.hud-title {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.hud-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hud-pill {
+  background: rgba(20, 24, 38, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 5px 10px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.hud-pill .label {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.hud-pill .value {
+  font-size: 15px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.hud-stat .value.accent {
+.hud-pill .value.accent {
   color: var(--amber);
 }
 
+.hud-meter {
+  background: rgba(20, 24, 38, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 6px 10px;
+  min-width: 128px;
+}
+
+.meter-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.meter-header .label {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.meter-num {
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+}
+
 .bar-container {
-  width: 130px;
-  height: 10px;
+  width: 100%;
+  height: 7px;
   background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 999px;
   overflow: hidden;
-  margin-top: 6px;
 }
 
 .bar-fill {
   height: 100%;
-  width: 100%;
-  transition: width 0.12s ease-out;
-}
-
-.bar-fill.integrity {
-  background: linear-gradient(90deg, #0ea5e9, #38bdf8);
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
-}
-
-.bar-fill.pulse {
   width: 0%;
-  background: linear-gradient(90deg, #f59e0b, #fbbf24);
-  box-shadow: 0 0 10px rgba(251, 191, 36, 0.6);
+  transition: width 0.15s ease-out;
+}
+
+.bar-fill.wind {
+  background: linear-gradient(90deg, #38bdf8, #bae6fd);
+}
+
+.bar-fill.water {
+  background: linear-gradient(90deg, #0284c7, #2dd4bf);
+}
+
+.bar-fill.alignment {
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+}
+
+.hud-actions {
+  pointer-events: auto;
+  gap: 8px;
+}
+
+.hud-btn {
+  background: var(--panel-bg);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 8px 13px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.15s, background 0.2s;
+}
+
+.hud-btn:hover {
+  border-color: var(--cyan);
+  transform: translateY(-1px);
+}
+
+.hud-btn.primary {
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  color: #0f1526;
+  border-color: transparent;
+}
+
+.hud-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .icon-btn {
@@ -115,10 +219,10 @@ body {
   background: var(--panel-bg);
   border: 1px solid var(--border-color);
   color: var(--text-main);
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  font-size: 18px;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  font-size: 16px;
   cursor: pointer;
   display: grid;
   place-items: center;

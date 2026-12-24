@@ -9,30 +9,66 @@
 <body>
   <canvas id="gameCanvas"></canvas>
 
-  <div id="hud" class="hidden">
-    <div class="hud-top">
-      <div class="hud-stat">
-        <span class="label">SCORE</span>
-        <span id="scoreValue" class="value">0</span>
+  <div id="hud">
+    <div class="hud-left">
+      <div class="hud-title-block">
+        <span class="hud-badge">G1370</span>
+        <span class="hud-title">KINETIC APERTURE</span>
       </div>
-      <div class="hud-stat">
-        <span class="label">MULTIPLIER</span>
-        <span id="multiplierValue" class="value accent">x1</span>
-      </div>
-      <div class="hud-stat">
-        <span class="label">INTEGRITY</span>
-        <div class="bar-container">
-          <div id="integrityBar" class="bar-fill integrity"></div>
+      <div class="hud-meta">
+        <div class="hud-pill">
+          <span class="label">LEVEL</span>
+          <span id="levelValue" class="value">1</span>
         </div>
-      </div>
-      <div class="hud-stat">
-        <span class="label">PULSE</span>
-        <div class="bar-container">
-          <div id="pulseBar" class="bar-fill pulse"></div>
+        <div class="hud-pill">
+          <span class="label">TIME</span>
+          <span id="timerValue" class="value">00:00</span>
+        </div>
+        <div class="hud-pill">
+          <span class="label">SCORE</span>
+          <span id="scoreValue" class="value accent">0</span>
         </div>
       </div>
     </div>
-    <button id="muteBtn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+
+    <div class="hud-center">
+      <div class="hud-meter">
+        <div class="meter-header">
+          <span class="label">WIND POWER</span>
+          <span id="windValue" class="meter-num">60%</span>
+        </div>
+        <div class="bar-container">
+          <div id="windBar" class="bar-fill wind"></div>
+        </div>
+      </div>
+
+      <div class="hud-meter">
+        <div class="meter-header">
+          <span class="label">WATER LEVEL</span>
+          <span id="waterValue" class="meter-num">40%</span>
+        </div>
+        <div class="bar-container">
+          <div id="waterBar" class="bar-fill water"></div>
+        </div>
+      </div>
+
+      <div class="hud-meter">
+        <div class="meter-header">
+          <span class="label">ALIGNMENT</span>
+          <span id="alignmentValue" class="meter-num">0%</span>
+        </div>
+        <div class="bar-container">
+          <div id="alignmentBar" class="bar-fill alignment"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button id="hudStartBtn" class="hud-btn primary" title="Start Game">Start</button>
+      <button id="hudPauseBtn" class="hud-btn" title="Pause / Resume">Pause</button>
+      <button id="hudRestartBtn" class="hud-btn" title="Restart Game">Restart</button>
+      <button id="muteBtn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+    </div>
   </div>
 
   <div id="menuOverlay" class="overlay">
