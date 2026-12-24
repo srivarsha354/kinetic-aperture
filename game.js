@@ -269,6 +269,7 @@ class Aperture {
     this.interactionGlow = 0;
     this.bladeCount = 8;
     this.targetSilhouetteAngle = Math.PI * 0.25;
+    this.alignmentLockProgress = 0; // 0 to 1
     this.momentum = 0; // 0 to 100
   }
 
@@ -339,15 +340,46 @@ class Aperture {
     // Central silhouette projection (sharpens when aligned)
     ctx.save();
     ctx.rotate(this.targetSilhouetteAngle);
-    ctx.globalAlpha = 0.25 + sharpness * 0.75;
-    ctx.fillStyle = sharpness > 0.85 ? "#fbbf24" : "#38bdf8";
-    ctx.shadowBlur = sharpness > 0.85 ? 18 : 4;
-    ctx.shadowColor = sharpness > 0.85 ? "#fbbf24" : "#38bdf8";
+    const isAligned = sharpness >= 0.85;
+    ctx.globalAlpha = 0.3 + sharpness * 0.7;
+    ctx.fillStyle = isAligned ? "#fbbf24" : "#f43f5e";
+    ctx.shadowBlur = isAligned ? 20 : 6;
+    ctx.shadowColor = isAligned ? "#fbbf24" : "#f43f5e";
     ctx.beginPath();
     ctx.moveTo(16, 0);
     ctx.lineTo(-8, -11);
     ctx.lineTo(-4, 0);
     ctx.lineTo(-8, 11);
+    ctx.closePath();
+    ctx.fill();
+
+    // External target silhouette marker & alignment indicator
+    const markerR = this.baseRadius + 46;
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = isAligned ? "#2dd4bf" : "rgba(244, 63, 94, 0.75)";
+    ctx.lineWidth = isAligned ? 3.5 : 2;
+    ctx.setLineDash(isAligned ? [] : [5, 5]);
+    ctx.beginPath();
+    ctx.arc(0, 0, markerR, -0.28, 0.28);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Lock-in progress arc when aligned
+    if (this.alignmentLockProgress > 0.02) {
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, markerR + 7, -0.28, -0.28 + 0.56 * this.alignmentLockProgress);
+      ctx.stroke();
+    }
+
+    // Target silhouette diamond beacon
+    ctx.fillStyle = isAligned ? "#2dd4bf" : "#f43f5e";
+    ctx.beginPath();
+    ctx.moveTo(markerR + 12, 0);
+    ctx.lineTo(markerR + 4, -6);
+    ctx.lineTo(markerR - 2, 0);
+    ctx.lineTo(markerR + 4, 6);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
@@ -995,6 +1027,30 @@ class Game {
     this.waterLevel = clamp(this.waterLevel + (this.aperture.constricting ? 4 : -1.2) * dt, 10, 100);
     this.screenShake = Math.max(0, this.screenShake - dt * 35);
     this.aperture.update(dt);
+
+    // Silhouette target alignment lock-in
+    const sharpness = this.aperture.getSilhouetteSharpness();
+    if (sharpness >= 0.85 && this.aperture.openAmount > 0.4) {
+      this.aperture.alignmentLockProgress = Math.min(1, this.aperture.alignmentLockProgress + dt * 1.6);
+      if (this.aperture.alignmentLockProgress >= 1) {
+        this.aperture.alignmentLockProgress = 0;
+        this.aperture.targetSilhouetteAngle = (Math.random() - 0.5) * Math.PI * 2;
+        this.sound.capture(this.multiplier + 2);
+        this.score += 100 * this.multiplier;
+        this.alignmentProgress += 34;
+        this.shockwaves.push(new Shockwave(this.cx, this.cy, 150, "#2dd4bf", 4));
+        this.spawnBurst(this.cx, this.cy, "#fbbf24", 22);
+        if (this.alignmentProgress >= 100) {
+          this.alignmentProgress = 0;
+          this.level += 1;
+          this.sound.pulse();
+          this.shockwaves.push(new Shockwave(this.cx, this.cy, 220, "#fbbf24", 5));
+        }
+      }
+    } else {
+      this.aperture.alignmentLockProgress = Math.max(0, this.aperture.alignmentLockProgress - dt * 2.2);
+    }
+
     this.updateHUD();
 
     // Spawn logic
