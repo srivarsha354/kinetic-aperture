@@ -287,8 +287,8 @@ class Aperture {
     this.interactionGlow = 0;
     this.bladeCount = 8;
     this.targetSilhouetteAngle = Math.PI * 0.25;
-    this.targetSilhouetteAngle2 = -Math.PI * 0.75;
     this.alignmentLockProgress = 0; // 0 to 1
+    this.captured = false;
     this.momentum = 0; // 0 to 100
   }
 
@@ -785,6 +785,7 @@ class Game {
     this.sound = new SoundEngine();
     this.environment = new Environment();
     this.aperture = new Aperture();
+    this.aperture2 = new Aperture();
 
     this.entities = [];
     this.particles = [];
@@ -820,11 +821,18 @@ class Game {
     window.addEventListener("resize", () => this.resize());
 
     window.addEventListener("mousemove", (e) => {
-      const dx = e.clientX - this.cx;
-      const dy = e.clientY - this.cy;
-      this.aperture.targetAngle = Math.atan2(dy, dx);
-      if (this.state === "PLAYING") {
-        this.aperture.triggerFeedback(0.45);
+      if (this.level >= 2) {
+        const active = e.clientX < this.cx ? this.aperture : this.aperture2;
+        const ax = e.clientX < this.cx ? this.cx - 150 : this.cx + 150;
+        active.targetAngle = Math.atan2(e.clientY - this.cy, e.clientX - ax);
+        if (this.state === "PLAYING") active.triggerFeedback(0.45);
+      } else {
+        const dx = e.clientX - this.cx;
+        const dy = e.clientY - this.cy;
+        this.aperture.targetAngle = Math.atan2(dy, dx);
+        if (this.state === "PLAYING") {
+          this.aperture.triggerFeedback(0.45);
+        }
       }
     });
 
@@ -848,10 +856,16 @@ class Game {
     window.addEventListener("contextmenu", (e) => e.preventDefault());
 
     window.addEventListener("keydown", (e) => {
-      if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      if (e.code === "ArrowLeft") {
         this.aperture.rotateDir = -1;
-      } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      } else if (e.code === "ArrowRight") {
         this.aperture.rotateDir = 1;
+      } else if (e.code === "KeyA") {
+        if (this.level >= 2) this.aperture2.rotateDir = -1;
+        else this.aperture.rotateDir = -1;
+      } else if (e.code === "KeyD") {
+        if (this.level >= 2) this.aperture2.rotateDir = 1;
+        else this.aperture.rotateDir = 1;
       } else if (e.code === "Space") {
         if (this.state === "PLAYING") {
           e.preventDefault();
@@ -869,9 +883,15 @@ class Game {
     });
 
     window.addEventListener("keyup", (e) => {
-      if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      if (e.code === "ArrowLeft") {
         if (this.aperture.rotateDir === -1) this.aperture.rotateDir = 0;
-      } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      } else if (e.code === "ArrowRight") {
+        if (this.aperture.rotateDir === 1) this.aperture.rotateDir = 0;
+      } else if (e.code === "KeyA") {
+        if (this.aperture2.rotateDir === -1) this.aperture2.rotateDir = 0;
+        if (this.aperture.rotateDir === -1) this.aperture.rotateDir = 0;
+      } else if (e.code === "KeyD") {
+        if (this.aperture2.rotateDir === 1) this.aperture2.rotateDir = 0;
         if (this.aperture.rotateDir === 1) this.aperture.rotateDir = 0;
       } else if (e.code === "Space") {
         this.aperture.constricting = false;
@@ -938,9 +958,17 @@ class Game {
 
     this.aperture.targetSilhouetteAngle = Math.PI * 0.25;
     this.aperture.alignmentLockProgress = 0;
+    this.aperture.captured = false;
     this.aperture.momentum = 0;
     this.aperture.angularVelocity = 0;
     this.aperture.rotateDir = 0;
+
+    this.aperture2.targetSilhouetteAngle = -Math.PI * 0.75;
+    this.aperture2.alignmentLockProgress = 0;
+    this.aperture2.captured = false;
+    this.aperture2.momentum = 0;
+    this.aperture2.angularVelocity = 0;
+    this.aperture2.rotateDir = 0;
     this.tutorialStep = 0;
     this.tutorialTimer = 0;
 
@@ -1152,6 +1180,9 @@ class Game {
     this.waterLevel = clamp(this.waterLevel + (this.aperture.constricting ? 4 : -1.2) * dt, 10, 100);
     this.screenShake = Math.max(0, this.screenShake - dt * 35);
     this.aperture.update(dt);
+    if (this.level >= 2) {
+      this.aperture2.update(dt);
+    }
 
     // Subtle crank sparks & mechanical tick when rotating with momentum
     if (Math.abs(this.aperture.angularVelocity) > 1.2 && Math.random() < 0.35) {
@@ -1165,36 +1196,53 @@ class Game {
     }
 
     // Silhouette target alignment lock-in (requires alignment + sufficient momentum)
-    const sharpness = this.aperture.getSilhouetteSharpness(this.level);
-    if (sharpness >= 0.85 && this.aperture.openAmount > 0.4 && this.aperture.momentum >= 35) {
-      this.aperture.alignmentLockProgress = Math.min(1, this.aperture.alignmentLockProgress + dt * 1.6);
-      if (this.aperture.alignmentLockProgress >= 1) {
-        this.aperture.alignmentLockProgress = 0;
-        this.aperture.targetSilhouetteAngle = (Math.random() - 0.5) * Math.PI * 2;
-        this.captures += 1;
-        this.sound.capture(this.multiplier + 2);
-        const pts = 100 * this.multiplier;
-        this.score += pts;
-        this.alignmentProgress += this.level === 1 ? 100 : 34;
-        this.lightRemaining = Math.min(this.maxLightTime, this.lightRemaining + 6);
-        this.shockwaves.push(new Shockwave(this.cx, this.cy, 150, "#2dd4bf", 4));
-        this.shockwaves.push(new Shockwave(this.cx, this.cy, 210, "#fbbf24", 2.5));
-        this.spawnBurst(this.cx, this.cy, "#fbbf24", 24);
-        this.showCaptureNotification(`SILHOUETTE CAPTURED! +${pts}`);
-        if (this.alignmentProgress >= 100) {
-          this.sound.pulse();
-          this.shockwaves.push(new Shockwave(this.cx, this.cy, 220, "#fbbf24", 5));
-          if (this.level === 1) {
-            this.showVictory();
-            return;
+    const activeApertures = this.level >= 2 ? [
+      { ap: this.aperture, x: this.cx - 150, y: this.cy },
+      { ap: this.aperture2, x: this.cx + 150, y: this.cy }
+    ] : [
+      { ap: this.aperture, x: this.cx, y: this.cy }
+    ];
+
+    for (const item of activeApertures) {
+      const ap = item.ap;
+      if (this.level >= 2 && ap.captured) continue;
+      const sharpness = ap.getSilhouetteSharpness(1);
+      if (sharpness >= 0.85 && ap.openAmount > 0.4 && ap.momentum >= 35) {
+        ap.alignmentLockProgress = Math.min(1, ap.alignmentLockProgress + dt * 1.6);
+        if (ap.alignmentLockProgress >= 1) {
+          ap.alignmentLockProgress = 0;
+          ap.captured = true;
+          this.captures += 1;
+          this.sound.capture(this.multiplier + 2);
+          const pts = 100 * this.multiplier;
+          this.score += pts;
+          this.alignmentProgress += this.level === 1 ? 100 : 50;
+          this.lightRemaining = Math.min(this.maxLightTime, this.lightRemaining + 6);
+          this.shockwaves.push(new Shockwave(item.x, item.y, 150, "#2dd4bf", 4));
+          this.shockwaves.push(new Shockwave(item.x, item.y, 210, "#fbbf24", 2.5));
+          this.spawnBurst(item.x, item.y, "#fbbf24", 24);
+          this.showCaptureNotification(`SILHOUETTE CAPTURED! +${pts}`);
+
+          const allCaptured = this.level === 1 || (this.aperture.captured && this.aperture2.captured);
+          if (allCaptured) {
+            this.sound.pulse();
+            this.shockwaves.push(new Shockwave(this.cx, this.cy, 220, "#fbbf24", 5));
+            if (this.level === 1) {
+              this.showVictory();
+              return;
+            }
+            this.alignmentProgress = 0;
+            this.level += 1;
+            this.lightRemaining = this.maxLightTime;
+            this.aperture.captured = false;
+            this.aperture2.captured = false;
+            this.aperture.targetSilhouetteAngle = (Math.random() - 0.5) * Math.PI * 2;
+            this.aperture2.targetSilhouetteAngle = (Math.random() - 0.5) * Math.PI * 2;
           }
-          this.alignmentProgress = 0;
-          this.level += 1;
-          this.lightRemaining = this.maxLightTime;
         }
+      } else {
+        ap.alignmentLockProgress = Math.max(0, ap.alignmentLockProgress - dt * 2.2);
       }
-    } else {
-      this.aperture.alignmentLockProgress = Math.max(0, this.aperture.alignmentLockProgress - dt * 2.2);
     }
 
     this.updateHUD();
@@ -1343,7 +1391,12 @@ class Game {
     for (const ent of this.entities) ent.draw(ctx);
     for (const p of this.particles) p.draw(ctx);
 
-    this.aperture.draw(ctx, this.cx, this.cy, this.pulseEnergy >= 100, this.level);
+    if (this.level >= 2) {
+      this.aperture.draw(ctx, this.cx - 150, this.cy, this.pulseEnergy >= 100, 1);
+      this.aperture2.draw(ctx, this.cx + 150, this.cy, this.pulseEnergy >= 100, 1);
+    } else {
+      this.aperture.draw(ctx, this.cx, this.cy, this.pulseEnergy >= 100, this.level);
+    }
 
     // Level 1: The First Aperture interactive tutorial (one instruction at a time)
     if (this.state === "PLAYING" && this.level === 1) {
