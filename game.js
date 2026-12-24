@@ -1362,7 +1362,7 @@ class Game {
     this.waterLevel = 20;
     this.targetWaterLevel = 20;
     this.waterRiseTimer = 10;
-    this.maxLightTime = 45;
+    this.maxLightTime = 35;
     this.lightRemaining = this.maxLightTime;
     this.lowMomentumTimer = 0;
     this.state = "PLAYING";
@@ -1527,32 +1527,35 @@ class Game {
       this.lowMomentumTimer = 0;
     }
 
-    // Dynamic wind gusts & lulls (introduced gradually in Level 1)
+    // Dynamic wind gusts & lulls (introduced gradually in Level 1, stronger in Level 2+)
     this.windTimer -= dt;
     if (this.windTimer <= 0) {
       const roll = Math.random();
       const allowLull = this.level > 1 || this.elapsed >= 15;
-      const lullChance = this.level === 1 ? 0.2 : 0.3;
-      if (roll < 0.45) {
+      const lullChance = this.level === 1 ? 0.2 : 0.38;
+      if (roll < 0.42) {
         this.windState = "GUST";
-        this.windTimer = 3.5 + Math.random() * 2.5;
+        this.windTimer = (this.level >= 2 ? 2.8 : 3.5) + Math.random() * 2;
         this.sound.windGust();
-      } else if (allowLull && roll < 0.45 + lullChance) {
+      } else if (allowLull && roll < 0.42 + lullChance) {
         this.windState = "LULL";
-        this.windTimer = 2.5 + Math.random() * 2;
+        this.windTimer = (this.level >= 2 ? 3.0 : 2.5) + Math.random() * 2;
       } else {
         this.windState = "STEADY";
-        this.windTimer = 4 + Math.random() * 3;
+        this.windTimer = 3.5 + Math.random() * 2.5;
       }
     }
 
-    const targetWind = this.windState === "GUST" ? 92 : this.windState === "LULL" ? 18 : 58;
-    this.windPower = lerp(this.windPower, targetWind + Math.sin(this.elapsed * 1.4) * 8, Math.min(1, dt * 1.8));
+    const gustTarget = this.level >= 2 ? 98 : 92;
+    const lullTarget = this.level >= 2 ? 12 : 18;
+    const targetWind = this.windState === "GUST" ? gustTarget : this.windState === "LULL" ? lullTarget : 56;
+    const windLerpSpeed = this.level >= 2 ? 2.4 : 1.8;
+    this.windPower = lerp(this.windPower, targetWind + Math.sin(this.elapsed * 1.6) * (this.level >= 2 ? 12 : 8), Math.min(1, dt * windLerpSpeed));
 
     if (this.windState === "GUST") {
       this.aperture.momentum = Math.min(100, this.aperture.momentum + 12 * dt);
     } else if (this.windState === "LULL") {
-      const lullDrain = this.level === 1 ? 5 : 10;
+      const lullDrain = this.level === 1 ? 5 : 12;
       this.aperture.momentum = Math.max(0, this.aperture.momentum - lullDrain * dt);
     }
 
@@ -1591,12 +1594,16 @@ class Game {
       { ap: this.aperture, x: this.cx, y: this.cy }
     ];
 
+    const reqSharpness = this.level >= 2 ? 0.88 : 0.85;
+    const reqMomentum = this.level >= 2 ? 40 : 35;
+    const lockRate = this.level >= 2 ? 1.45 : 1.6;
+
     for (const item of activeApertures) {
       const ap = item.ap;
       if (this.level >= 2 && ap.captured) continue;
       const sharpness = ap.getSilhouetteSharpness(1);
-      if (sharpness >= 0.85 && ap.openAmount > 0.4 && ap.momentum >= 35) {
-        ap.alignmentLockProgress = Math.min(1, ap.alignmentLockProgress + dt * 1.6);
+      if (sharpness >= reqSharpness && ap.openAmount > 0.4 && ap.momentum >= reqMomentum) {
+        ap.alignmentLockProgress = Math.min(1, ap.alignmentLockProgress + dt * lockRate);
         if (ap.alignmentLockProgress >= 1) {
           ap.alignmentLockProgress = 0;
           ap.captured = true;
