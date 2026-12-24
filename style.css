@@ -179,6 +179,10 @@ body {
   background: linear-gradient(90deg, #d97706, #fbbf24);
 }
 
+.bar-fill.momentum {
+  background: linear-gradient(90deg, #ea580c, #facc15);
+}
+
 .hud-actions {
   pointer-events: auto;
   gap: 8px;

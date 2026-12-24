@@ -17,6 +17,8 @@ const alignmentValue = document.getElementById("alignmentValue");
 const windBar = document.getElementById("windBar");
 const waterBar = document.getElementById("waterBar");
 const alignmentBar = document.getElementById("alignmentBar");
+const momentumValue = document.getElementById("momentumValue");
+const momentumBar = document.getElementById("momentumBar");
 
 const hudStartBtn = document.getElementById("hudStartBtn");
 const hudPauseBtn = document.getElementById("hudPauseBtn");
@@ -266,10 +268,12 @@ class Aperture {
     this.interactionGlow = 0;
     this.bladeCount = 8;
     this.targetSilhouetteAngle = Math.PI * 0.25;
+    this.momentum = 0; // 0 to 100
   }
 
   triggerFeedback(amount = 1) {
     this.interactionGlow = Math.min(1, Math.max(this.interactionGlow, amount));
+    this.momentum = Math.min(100, this.momentum + amount * 8);
   }
 
   update(dt) {
@@ -277,10 +281,12 @@ class Aperture {
     if (this.rotateDir !== 0) {
       this.angularVelocity += this.rotateDir * this.angularAccel * dt;
       this.targetAngle = this.angle;
-      this.triggerFeedback(0.75);
+      this.momentum = Math.min(100, this.momentum + 42 * dt);
+      this.interactionGlow = Math.min(1, Math.max(this.interactionGlow, 0.75));
     } else {
       const diff = angleDiff(this.angle, this.targetAngle);
       this.angularVelocity += diff * 26 * dt;
+      this.momentum = Math.max(0, this.momentum - 18 * dt);
     }
 
     this.angularVelocity *= Math.pow(0.06, dt); // smooth mechanical damping
@@ -886,14 +892,17 @@ class Game {
     const windPct = Math.round(clamp(this.windPower, 0, 100));
     const waterPct = Math.round(clamp(this.waterLevel, 0, 100));
     const alignPct = Math.round(clamp(this.alignmentProgress, 0, 100));
+    const momentumPct = Math.round(clamp(this.aperture.momentum, 0, 100));
 
     windValue.textContent = `${windPct}%`;
     waterValue.textContent = `${waterPct}%`;
     alignmentValue.textContent = `${alignPct}%`;
+    momentumValue.textContent = `${momentumPct}%`;
 
     windBar.style.width = `${windPct}%`;
     waterBar.style.width = `${waterPct}%`;
     alignmentBar.style.width = `${alignPct}%`;
+    momentumBar.style.width = `${momentumPct}%`;
 
     hudStartBtn.disabled = this.state === "PLAYING" || this.state === "PAUSED";
     hudPauseBtn.disabled = this.state !== "PLAYING" && this.state !== "PAUSED";
