@@ -106,7 +106,56 @@
         BEST SCORE: <span id="menuHighScore">0</span>
       </div>
 
-      <button id="startBtn" class="primary-btn">INITIALIZE</button>
+      <button id="startBtn" class="primary-btn">PLAY</button>
+      <button id="levelSelectBtn" class="secondary-btn">LEVEL SELECTION</button>
+      <button id="instructionsBtn" class="secondary-btn">INSTRUCTIONS</button>
+      <button id="quitBtn" class="secondary-btn">QUIT</button>
+    </div>
+  </div>
+
+  <div id="levelSelectOverlay" class="overlay hidden">
+    <div class="panel">
+      <div class="badge">SELECT STAGE</div>
+      <h2>LEVEL SELECTION</h2>
+      <div class="level-list">
+        <button id="selectLevel1Btn" class="level-card">
+          <span class="level-num">LEVEL 1</span>
+          <span class="level-name">The First Aperture</span>
+          <span class="level-status unlocked">UNLOCKED</span>
+        </button>
+        <button id="selectLevel2Btn" class="level-card" disabled>
+          <span class="level-num">LEVEL 2</span>
+          <span class="level-name">The Dual Aperture Challenge</span>
+          <span id="level2Status" class="level-status locked">LOCKED</span>
+        </button>
+      </div>
+      <button id="levelSelectBackBtn" class="secondary-btn">BACK TO MENU</button>
+    </div>
+  </div>
+
+  <div id="instructionsOverlay" class="overlay hidden">
+    <div class="panel">
+      <div class="badge">MANUAL</div>
+      <h2>HOW TO PLAY</h2>
+      <div class="controls-grid">
+        <div class="control-item"><kbd>MOUSE / ← →</kbd><span>Rotate Left Aperture</span></div>
+        <div class="control-item"><kbd>A / D</kbd><span>Rotate Right Aperture (Lv 2)</span></div>
+        <div class="control-item"><kbd>HOLD CLICK / SPACE</kbd><span>Constrict Blades</span></div>
+        <div class="control-item"><kbd>RIGHT CLICK / E</kbd><span>Kinetic Pulse</span></div>
+      </div>
+      <p class="subtitle">
+        Build crank momentum, ride <span class="cyan">Wind Gusts</span>, and align the aperture with the target silhouette before the workshop light fades.
+      </p>
+      <button id="instructionsBackBtn" class="primary-btn">BACK TO MENU</button>
+    </div>
+  </div>
+
+  <div id="quitOverlay" class="overlay hidden">
+    <div class="panel">
+      <div class="badge">SYSTEM STANDBY</div>
+      <h2>SESSION ENDED</h2>
+      <p class="subtitle">Thank you for playing G1370: Kinetic Aperture. You may close this tab or return to the main menu.</p>
+      <button id="quitReturnBtn" class="primary-btn">RETURN TO MENU</button>
     </div>
   </div>
 

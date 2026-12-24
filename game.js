@@ -30,6 +30,9 @@ const hudRestartBtn = document.getElementById("hudRestartBtn");
 const muteBtn = document.getElementById("muteBtn");
 
 const menuOverlay = document.getElementById("menuOverlay");
+const levelSelectOverlay = document.getElementById("levelSelectOverlay");
+const instructionsOverlay = document.getElementById("instructionsOverlay");
+const quitOverlay = document.getElementById("quitOverlay");
 const pauseOverlay = document.getElementById("pauseOverlay");
 const victoryOverlay = document.getElementById("victoryOverlay");
 const finalVictoryOverlay = document.getElementById("finalVictoryOverlay");
@@ -50,11 +53,21 @@ const finalScore = document.getElementById("finalScore");
 const finalHighScore = document.getElementById("finalHighScore");
 
 const startBtn = document.getElementById("startBtn");
+const levelSelectBtn = document.getElementById("levelSelectBtn");
+const instructionsBtn = document.getElementById("instructionsBtn");
+const quitBtn = document.getElementById("quitBtn");
+const selectLevel1Btn = document.getElementById("selectLevel1Btn");
+const selectLevel2Btn = document.getElementById("selectLevel2Btn");
+const level2Status = document.getElementById("level2Status");
+const levelSelectBackBtn = document.getElementById("levelSelectBackBtn");
+const instructionsBackBtn = document.getElementById("instructionsBackBtn");
+const quitReturnBtn = document.getElementById("quitReturnBtn");
 const resumeBtn = document.getElementById("resumeBtn");
 const restartPauseBtn = document.getElementById("restartPauseBtn");
 const restartBtn = document.getElementById("restartBtn");
 
 const STORAGE_KEY = "g1370_kinetic_aperture_highscore";
+const UNLOCK_KEY = "g1370_kinetic_aperture_unlocked";
 
 // Utility math helpers
 function clamp(val, min, max) {
@@ -1276,9 +1289,34 @@ class Game {
       }
     });
 
-    startBtn.addEventListener("click", () => this.start());
-    restartBtn.addEventListener("click", () => this.start());
-    restartPauseBtn.addEventListener("click", () => this.start());
+    startBtn.addEventListener("click", () => this.start(1));
+    levelSelectBtn.addEventListener("click", () => this.openLevelSelect());
+    instructionsBtn.addEventListener("click", () => {
+      menuOverlay.classList.add("hidden");
+      instructionsOverlay.classList.remove("hidden");
+    });
+    quitBtn.addEventListener("click", () => {
+      menuOverlay.classList.add("hidden");
+      quitOverlay.classList.remove("hidden");
+    });
+    selectLevel1Btn.addEventListener("click", () => this.start(1));
+    selectLevel2Btn.addEventListener("click", () => {
+      if (this.unlockedLevel >= 2) this.start(2);
+    });
+    levelSelectBackBtn.addEventListener("click", () => {
+      levelSelectOverlay.classList.add("hidden");
+      menuOverlay.classList.remove("hidden");
+    });
+    instructionsBackBtn.addEventListener("click", () => {
+      instructionsOverlay.classList.add("hidden");
+      menuOverlay.classList.remove("hidden");
+    });
+    quitReturnBtn.addEventListener("click", () => {
+      quitOverlay.classList.add("hidden");
+      menuOverlay.classList.remove("hidden");
+    });
+    restartBtn.addEventListener("click", () => this.start(this.level));
+    restartPauseBtn.addEventListener("click", () => this.start(this.level));
     resumeBtn.addEventListener("click", () => this.resume());
     nextLevelBtn.addEventListener("click", () => this.startNextLevel());
     retryVictoryBtn.addEventListener("click", () => this.start());
@@ -1310,7 +1348,16 @@ class Game {
     this.cy = this.height / 2;
   }
 
-  start() {
+  openLevelSelect() {
+    menuOverlay.classList.add("hidden");
+    const lv2Unlocked = this.unlockedLevel >= 2;
+    selectLevel2Btn.disabled = !lv2Unlocked;
+    level2Status.textContent = lv2Unlocked ? "UNLOCKED" : "LOCKED";
+    level2Status.className = `level-status ${lv2Unlocked ? "unlocked" : "locked"}`;
+    levelSelectOverlay.classList.remove("hidden");
+  }
+
+  start(startLevel = 1) {
     this.sound.init();
     this.state = "PLAYING";
     this.entities = [];
@@ -1319,7 +1366,7 @@ class Game {
 
     this.score = 0;
     this.captures = 0;
-    this.level = 1;
+    this.level = startLevel;
     this.multiplier = 1;
     this.integrity = 100;
     this.pulseEnergy = 35;
@@ -1332,8 +1379,8 @@ class Game {
     this.targetWaterLevel = 42;
     this.waterRiseTimer = 10;
     this.alignmentProgress = 0;
-    this.maxLightTime = 60;
-    this.lightRemaining = 60;
+    this.maxLightTime = startLevel >= 2 ? 35 : 60;
+    this.lightRemaining = this.maxLightTime;
     this.lowMomentumTimer = 0;
     this.spawnTimer = 0.5;
     this.elapsed = 0;
@@ -1356,6 +1403,9 @@ class Game {
     this.tutorialTimer = 0;
 
     menuOverlay.classList.add("hidden");
+    levelSelectOverlay.classList.add("hidden");
+    instructionsOverlay.classList.add("hidden");
+    quitOverlay.classList.add("hidden");
     pauseOverlay.classList.add("hidden");
     victoryOverlay.classList.add("hidden");
     finalVictoryOverlay.classList.add("hidden");
@@ -1404,6 +1454,10 @@ class Game {
 
   showVictory() {
     this.state = "VICTORY";
+    if (this.unlockedLevel < 2) {
+      this.unlockedLevel = 2;
+      localStorage.setItem(UNLOCK_KEY, "2");
+    }
     victoryTitle.textContent = `LEVEL ${this.level} COMPLETE`;
     victoryScore.textContent = this.score;
     victoryCaptures.textContent = this.captures;
