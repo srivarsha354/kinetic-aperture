@@ -884,8 +884,8 @@ class Game {
     this.windTimer = 5;
     this.waterLevel = 42;
     this.alignmentProgress = 0;
-    this.maxLightTime = 45;
-    this.lightRemaining = 45;
+    this.maxLightTime = 60;
+    this.lightRemaining = 60;
     this.spawnTimer = 0.5;
     this.elapsed = 0;
     this.screenShake = 0;
@@ -1036,16 +1036,18 @@ class Game {
       return;
     }
 
-    // Dynamic wind gusts & lulls
+    // Dynamic wind gusts & lulls (introduced gradually in Level 1)
     this.windTimer -= dt;
     if (this.windTimer <= 0) {
       const roll = Math.random();
-      if (roll < 0.42) {
+      const allowLull = this.level > 1 || this.elapsed >= 15;
+      const lullChance = this.level === 1 ? 0.2 : 0.3;
+      if (roll < 0.45) {
         this.windState = "GUST";
         this.windTimer = 3.5 + Math.random() * 2.5;
-      } else if (roll < 0.72) {
+      } else if (allowLull && roll < 0.45 + lullChance) {
         this.windState = "LULL";
-        this.windTimer = 3 + Math.random() * 2;
+        this.windTimer = 2.5 + Math.random() * 2;
       } else {
         this.windState = "STEADY";
         this.windTimer = 4 + Math.random() * 3;
@@ -1058,7 +1060,8 @@ class Game {
     if (this.windState === "GUST") {
       this.aperture.momentum = Math.min(100, this.aperture.momentum + 12 * dt);
     } else if (this.windState === "LULL") {
-      this.aperture.momentum = Math.max(0, this.aperture.momentum - 10 * dt);
+      const lullDrain = this.level === 1 ? 5 : 10;
+      this.aperture.momentum = Math.max(0, this.aperture.momentum - lullDrain * dt);
     }
 
     this.waterLevel = clamp(this.waterLevel + (this.aperture.constricting ? 4 : -1.2) * dt, 10, 100);
@@ -1076,7 +1079,7 @@ class Game {
         this.sound.capture(this.multiplier + 2);
         const pts = 100 * this.multiplier;
         this.score += pts;
-        this.alignmentProgress += 34;
+        this.alignmentProgress += this.level === 1 ? 100 : 34;
         this.lightRemaining = Math.min(this.maxLightTime, this.lightRemaining + 6);
         this.shockwaves.push(new Shockwave(this.cx, this.cy, 150, "#2dd4bf", 4));
         this.shockwaves.push(new Shockwave(this.cx, this.cy, 210, "#fbbf24", 2.5));
