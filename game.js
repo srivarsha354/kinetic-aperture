@@ -131,6 +131,14 @@ class SoundEngine {
     this.playTone(220, 0.45, "sine", 0.2, 55);
     this.playTone(660, 0.3, "triangle", 0.1, 180);
   }
+
+  crankTick() {
+    this.playTone(240, 0.03, "triangle", 0.035, 140);
+  }
+
+  windGust() {
+    this.playTone(180, 0.35, "sine", 0.06, 320);
+  }
 }
 
 /**
@@ -521,14 +529,15 @@ class Environment {
     }));
   }
 
-  update(dt) {
-    this.time += dt;
+  update(dt, windState = "STEADY") {
+    const windMult = windState === "GUST" ? 1.85 : windState === "LULL" ? 0.4 : 1;
+    this.time += dt * windMult;
     for (const c of this.clouds) {
-      c.x += c.speed * dt;
+      c.x += c.speed * windMult * dt;
       if (c.x > 1.2) c.x = -0.2;
     }
     for (const m of this.motes) {
-      m.x += m.vx * dt;
+      m.x += m.vx * windMult * dt;
       m.y += (m.vy + Math.sin(this.time * 1.5 + m.x * 10) * 0.004) * dt;
       if (m.x > 1.05) m.x = -0.05;
       if (m.y < -0.05) m.y = 1.05;
@@ -902,6 +911,9 @@ class Game {
 
     this.aperture.targetSilhouetteAngle = Math.PI * 0.25;
     this.aperture.alignmentLockProgress = 0;
+    this.aperture.momentum = 0;
+    this.aperture.angularVelocity = 0;
+    this.aperture.rotateDir = 0;
     this.tutorialStep = 0;
     this.tutorialTimer = 0;
 
@@ -1057,7 +1069,7 @@ class Game {
   }
 
   update(dt) {
-    this.environment.update(dt);
+    this.environment.update(dt, this.windState);
     if (this.state !== "PLAYING") return;
 
     this.elapsed += dt;
@@ -1090,6 +1102,7 @@ class Game {
       if (roll < 0.45) {
         this.windState = "GUST";
         this.windTimer = 3.5 + Math.random() * 2.5;
+        this.sound.windGust();
       } else if (allowLull && roll < 0.45 + lullChance) {
         this.windState = "LULL";
         this.windTimer = 2.5 + Math.random() * 2;
@@ -1112,6 +1125,17 @@ class Game {
     this.waterLevel = clamp(this.waterLevel + (this.aperture.constricting ? 4 : -1.2) * dt, 10, 100);
     this.screenShake = Math.max(0, this.screenShake - dt * 35);
     this.aperture.update(dt);
+
+    // Subtle crank sparks & mechanical tick when rotating with momentum
+    if (Math.abs(this.aperture.angularVelocity) > 1.2 && Math.random() < 0.35) {
+      const crankR = this.aperture.baseRadius + 32;
+      const px = this.cx + Math.cos(this.aperture.angle) * crankR;
+      const py = this.cy + Math.sin(this.aperture.angle) * crankR;
+      this.particles.push(
+        new Particle(px, py, (Math.random() - 0.5) * 40, (Math.random() - 0.5) * 40, "#fbbf24", 2, 0.28)
+      );
+      if (Math.random() < 0.25) this.sound.crankTick();
+    }
 
     // Silhouette target alignment lock-in (requires alignment + sufficient momentum)
     const sharpness = this.aperture.getSilhouetteSharpness();
