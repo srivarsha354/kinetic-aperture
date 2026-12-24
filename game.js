@@ -32,6 +32,7 @@ const muteBtn = document.getElementById("muteBtn");
 const menuOverlay = document.getElementById("menuOverlay");
 const pauseOverlay = document.getElementById("pauseOverlay");
 const victoryOverlay = document.getElementById("victoryOverlay");
+const finalVictoryOverlay = document.getElementById("finalVictoryOverlay");
 const gameOverOverlay = document.getElementById("gameOverOverlay");
 
 const menuHighScore = document.getElementById("menuHighScore");
@@ -40,6 +41,10 @@ const victoryScore = document.getElementById("victoryScore");
 const victoryCaptures = document.getElementById("victoryCaptures");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
 const retryVictoryBtn = document.getElementById("retryVictoryBtn");
+const finalVictoryScore = document.getElementById("finalVictoryScore");
+const finalVictoryCaptures = document.getElementById("finalVictoryCaptures");
+const finalRestartBtn = document.getElementById("finalRestartBtn");
+const finalMenuBtn = document.getElementById("finalMenuBtn");
 const failureReason = document.getElementById("failureReason");
 const finalScore = document.getElementById("finalScore");
 const finalHighScore = document.getElementById("finalHighScore");
@@ -1277,6 +1282,8 @@ class Game {
     resumeBtn.addEventListener("click", () => this.resume());
     nextLevelBtn.addEventListener("click", () => this.startNextLevel());
     retryVictoryBtn.addEventListener("click", () => this.start());
+    finalRestartBtn.addEventListener("click", () => this.start());
+    finalMenuBtn.addEventListener("click", () => this.returnToMenu());
 
     hudStartBtn.addEventListener("click", () => this.start());
     hudPauseBtn.addEventListener("click", () => {
@@ -1351,8 +1358,32 @@ class Game {
     menuOverlay.classList.add("hidden");
     pauseOverlay.classList.add("hidden");
     victoryOverlay.classList.add("hidden");
+    finalVictoryOverlay.classList.add("hidden");
     gameOverOverlay.classList.add("hidden");
 
+    this.updateHUD();
+  }
+
+  returnToMenu() {
+    this.state = "MENU";
+    finalVictoryOverlay.classList.add("hidden");
+    victoryOverlay.classList.add("hidden");
+    gameOverOverlay.classList.add("hidden");
+    pauseOverlay.classList.add("hidden");
+    menuOverlay.classList.remove("hidden");
+    this.updateHUD();
+  }
+
+  showFinalVictory() {
+    this.state = "VICTORY";
+    if (this.score > this.highScore) {
+      this.highScore = this.score;
+      localStorage.setItem(STORAGE_KEY, String(this.highScore));
+    }
+    this.updateHighScoreUI();
+    finalVictoryScore.textContent = this.score;
+    finalVictoryCaptures.textContent = this.captures;
+    finalVictoryOverlay.classList.remove("hidden");
     this.updateHUD();
   }
 
@@ -1626,13 +1657,8 @@ class Game {
               this.showVictory();
               return;
             }
-            this.alignmentProgress = 0;
-            this.level += 1;
-            this.lightRemaining = this.maxLightTime;
-            this.aperture.captured = false;
-            this.aperture2.captured = false;
-            this.aperture.targetSilhouetteAngle = (Math.random() - 0.5) * Math.PI * 2;
-            this.aperture2.targetSilhouetteAngle = (Math.random() - 0.5) * Math.PI * 2;
+            this.showFinalVictory();
+            return;
           }
         }
       } else {
