@@ -15,6 +15,7 @@ const windValue = document.getElementById("windValue");
 const waterValue = document.getElementById("waterValue");
 const alignmentValue = document.getElementById("alignmentValue");
 const windBar = document.getElementById("windBar");
+const windIndicator = document.getElementById("windIndicator");
 const waterBar = document.getElementById("waterBar");
 const alignmentBar = document.getElementById("alignmentBar");
 const momentumValue = document.getElementById("momentumValue");
@@ -717,6 +718,8 @@ class Game {
     this.integrity = 100;
     this.pulseEnergy = 0;
     this.windPower = 62;
+    this.windState = "STEADY"; // STEADY | GUST | LULL
+    this.windTimer = 5;
     this.waterLevel = 42;
     this.alignmentProgress = 0;
     this.highScore = parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10);
@@ -838,6 +841,8 @@ class Game {
     this.integrity = 100;
     this.pulseEnergy = 35;
     this.windPower = 62;
+    this.windState = "STEADY"; // STEADY | GUST | LULL
+    this.windTimer = 5;
     this.waterLevel = 42;
     this.alignmentProgress = 0;
     this.spawnTimer = 0.5;
@@ -900,6 +905,8 @@ class Game {
     momentumValue.textContent = `${momentumPct}%`;
 
     windBar.style.width = `${windPct}%`;
+    windIndicator.className = `wind-indicator ${this.windState.toLowerCase()}`;
+    windIndicator.textContent = this.windState === "GUST" ? "≈≈" : this.windState === "LULL" ? "·" : "≈";
     waterBar.style.width = `${waterPct}%`;
     alignmentBar.style.width = `${alignPct}%`;
     momentumBar.style.width = `${momentumPct}%`;
@@ -959,7 +966,32 @@ class Game {
     if (this.state !== "PLAYING") return;
 
     this.elapsed += dt;
-    this.windPower = 60 + Math.sin(this.elapsed * 0.7) * 22 + Math.cos(this.elapsed * 0.3) * 10;
+
+    // Dynamic wind gusts & lulls
+    this.windTimer -= dt;
+    if (this.windTimer <= 0) {
+      const roll = Math.random();
+      if (roll < 0.42) {
+        this.windState = "GUST";
+        this.windTimer = 3.5 + Math.random() * 2.5;
+      } else if (roll < 0.72) {
+        this.windState = "LULL";
+        this.windTimer = 3 + Math.random() * 2;
+      } else {
+        this.windState = "STEADY";
+        this.windTimer = 4 + Math.random() * 3;
+      }
+    }
+
+    const targetWind = this.windState === "GUST" ? 92 : this.windState === "LULL" ? 18 : 58;
+    this.windPower = lerp(this.windPower, targetWind + Math.sin(this.elapsed * 1.4) * 8, Math.min(1, dt * 1.8));
+
+    if (this.windState === "GUST") {
+      this.aperture.momentum = Math.min(100, this.aperture.momentum + 12 * dt);
+    } else if (this.windState === "LULL") {
+      this.aperture.momentum = Math.max(0, this.aperture.momentum - 10 * dt);
+    }
+
     this.waterLevel = clamp(this.waterLevel + (this.aperture.constricting ? 4 : -1.2) * dt, 10, 100);
     this.screenShake = Math.max(0, this.screenShake - dt * 35);
     this.aperture.update(dt);

@@ -171,6 +171,29 @@ body {
   background: linear-gradient(90deg, #38bdf8, #bae6fd);
 }
 
+.wind-indicator {
+  display: inline-block;
+  margin-left: 4px;
+  color: var(--cyan);
+  font-weight: 800;
+  animation: windSway 1.6s ease-in-out infinite;
+}
+
+.wind-indicator.gust {
+  color: #fbbf24;
+  animation: windSway 0.45s ease-in-out infinite;
+}
+
+.wind-indicator.lull {
+  color: #64748b;
+  animation: windSway 3.2s ease-in-out infinite;
+}
+
+@keyframes windSway {
+  0%, 100% { transform: translateX(0); opacity: 0.75; }
+  50% { transform: translateX(3px); opacity: 1; }
+}
+
 .bar-fill.water {
   background: linear-gradient(90deg, #0284c7, #2dd4bf);
 }
