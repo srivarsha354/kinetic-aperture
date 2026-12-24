@@ -91,6 +91,8 @@ class SoundEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.musicInterval = null;
+    this.noteIndex = 0;
   }
 
   init() {
@@ -103,6 +105,18 @@ class SoundEngine {
     if (this.ctx && this.ctx.state === "suspended") {
       this.ctx.resume();
     }
+    this.startMusic();
+  }
+
+  startMusic() {
+    if (this.musicInterval) return;
+    const scale = [220, 261.63, 293.66, 329.63, 392, 329.63, 293.66, 261.63];
+    this.musicInterval = setInterval(() => {
+      if (this.muted || !this.ctx) return;
+      const freq = scale[this.noteIndex % scale.length];
+      this.noteIndex += 1;
+      this.playTone(freq, 0.85, "sine", 0.025, freq * 1.01);
+    }, 900);
   }
 
   toggleMute() {
@@ -156,6 +170,14 @@ class SoundEngine {
 
   windGust() {
     this.playTone(180, 0.35, "sine", 0.06, 320);
+  }
+
+  waterRipple() {
+    this.playTone(150, 0.25, "sine", 0.05, 240);
+  }
+
+  uiClick() {
+    this.playTone(520, 0.05, "triangle", 0.06, 680);
   }
 }
 
@@ -1334,6 +1356,13 @@ class Game {
       const muted = this.sound.toggleMute();
       muteBtn.textContent = muted ? "🔇" : "🔊";
     });
+
+    document.querySelectorAll("button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.sound.init();
+        this.sound.uiClick();
+      });
+    });
   }
 
   resize() {
@@ -1649,6 +1678,7 @@ class Game {
       if (this.waterRiseTimer <= 0) {
         this.waterRiseTimer = 10;
         this.targetWaterLevel = Math.min(95, this.targetWaterLevel + 14);
+        this.sound.waterRipple();
       }
       this.waterLevel = lerp(this.waterLevel, this.targetWaterLevel, Math.min(1, dt * 1.5));
     } else {

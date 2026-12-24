@@ -272,6 +272,12 @@ body {
   justify-content: center;
   z-index: 20;
   padding: 20px;
+  animation: fadeIn 0.25s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .panel {
