@@ -892,6 +892,8 @@ class Game {
 
     this.aperture.targetSilhouetteAngle = Math.PI * 0.25;
     this.aperture.alignmentLockProgress = 0;
+    this.tutorialStep = 0;
+    this.tutorialTimer = 0;
 
     menuOverlay.classList.add("hidden");
     pauseOverlay.classList.add("hidden");
@@ -1094,6 +1096,21 @@ class Game {
 
     this.updateHUD();
 
+    // Interactive Level 1 tutorial progression (one instruction at a time)
+    if (this.level === 1) {
+      this.tutorialTimer += dt;
+      if (this.tutorialStep === 0 && this.aperture.interactionGlow > 0.2) {
+        this.tutorialStep = 1;
+        this.tutorialTimer = 0;
+      } else if (this.tutorialStep === 1 && this.aperture.momentum >= 35) {
+        this.tutorialStep = 2;
+        this.tutorialTimer = 0;
+      } else if (this.tutorialStep === 2 && (this.windState === "GUST" || this.tutorialTimer >= 4.5)) {
+        this.tutorialStep = 3;
+        this.tutorialTimer = 0;
+      }
+    }
+
     // Spawn logic (Level 1 is a controlled tutorial room with no hazards)
     if (this.level > 1) {
       this.spawnTimer -= dt;
@@ -1225,17 +1242,30 @@ class Game {
 
     this.aperture.draw(ctx, this.cx, this.cy, this.pulseEnergy >= 100);
 
-    // Level 1: The First Aperture tutorial prompt
+    // Level 1: The First Aperture interactive tutorial (one instruction at a time)
     if (this.state === "PLAYING" && this.level === 1) {
+      const steps = [
+        "STEP 1/4: Rotate the aperture using your Mouse or ← / → Arrow keys.",
+        "STEP 2/4: Keep rotating to build Crank Momentum above 35%.",
+        "STEP 3/4: Watch the Wind Power meter — Wind Gusts (≈≈) boost your momentum!",
+        "STEP 4/4: Align the aperture with the target silhouette to capture it!"
+      ];
+      const msg = steps[Math.min(this.tutorialStep, steps.length - 1)];
+
       ctx.save();
       ctx.font = "600 13px 'Segoe UI', sans-serif";
       ctx.textAlign = "center";
-      ctx.fillStyle = "rgba(248, 250, 252, 0.85)";
-      ctx.fillText(
-        "LEVEL 1: THE FIRST APERTURE — Aim with Mouse or ← / → to align with the target silhouette",
-        this.cx,
-        this.height - 28
-      );
+      ctx.fillStyle = "rgba(15, 21, 38, 0.85)";
+      const textW = ctx.measureText(msg).width + 36;
+      ctx.beginPath();
+      ctx.roundRect(this.cx - textW / 2, this.height - 52, textW, 32, 16);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(94, 234, 212, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillText(msg, this.cx, this.height - 31);
       ctx.restore();
     }
 
