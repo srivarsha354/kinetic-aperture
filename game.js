@@ -1426,6 +1426,7 @@ class Game {
     this.aperture.momentum = 0;
     this.aperture.angularVelocity = 0;
     this.aperture.rotateDir = 0;
+    this.aperture.constricting = false;
 
     this.aperture2.targetSilhouetteAngle = -Math.PI * 0.75;
     this.aperture2.alignmentLockProgress = 0;
@@ -1433,6 +1434,8 @@ class Game {
     this.aperture2.momentum = 0;
     this.aperture2.angularVelocity = 0;
     this.aperture2.rotateDir = 0;
+    this.aperture2.constricting = false;
+    this.lastTime = performance.now();
     this.tutorialStep = 0;
     this.tutorialTimer = 0;
 
