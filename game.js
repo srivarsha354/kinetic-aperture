@@ -10,6 +10,7 @@ const ctx = canvas.getContext("2d");
 const hud = document.getElementById("hud");
 const levelValue = document.getElementById("levelValue");
 const timerValue = document.getElementById("timerValue");
+const lightValue = document.getElementById("lightValue");
 const scoreValue = document.getElementById("scoreValue");
 const windValue = document.getElementById("windValue");
 const waterValue = document.getElementById("waterValue");
@@ -754,6 +755,8 @@ class Game {
     this.windTimer = 5;
     this.waterLevel = 42;
     this.alignmentProgress = 0;
+    this.maxLightTime = 45;
+    this.lightRemaining = 45;
     this.highScore = parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10);
 
     this.spawnTimer = 0;
@@ -877,6 +880,8 @@ class Game {
     this.windTimer = 5;
     this.waterLevel = 42;
     this.alignmentProgress = 0;
+    this.maxLightTime = 45;
+    this.lightRemaining = 45;
     this.spawnTimer = 0.5;
     this.elapsed = 0;
     this.screenShake = 0;
@@ -924,6 +929,9 @@ class Game {
     const mins = String(Math.floor(this.elapsed / 60)).padStart(2, "0");
     const secs = String(Math.floor(this.elapsed % 60)).padStart(2, "0");
     timerValue.textContent = `${mins}:${secs}`;
+    const lightSecs = Math.ceil(clamp(this.lightRemaining, 0, this.maxLightTime));
+    lightValue.textContent = `${lightSecs}s`;
+    lightValue.style.color = lightSecs <= 12 ? "#f43f5e" : lightSecs <= 22 ? "#fbbf24" : "#f8fafc";
     scoreValue.textContent = this.score;
 
     const windPct = Math.round(clamp(this.windPower, 0, 100));
@@ -998,6 +1006,13 @@ class Game {
     if (this.state !== "PLAYING") return;
 
     this.elapsed += dt;
+    this.lightRemaining -= dt;
+    if (this.lightRemaining <= 0) {
+      this.lightRemaining = 0;
+      this.updateHUD();
+      this.gameOver();
+      return;
+    }
 
     // Dynamic wind gusts & lulls
     this.windTimer -= dt;
@@ -1038,11 +1053,13 @@ class Game {
         this.sound.capture(this.multiplier + 2);
         this.score += 100 * this.multiplier;
         this.alignmentProgress += 34;
+        this.lightRemaining = Math.min(this.maxLightTime, this.lightRemaining + 6);
         this.shockwaves.push(new Shockwave(this.cx, this.cy, 150, "#2dd4bf", 4));
         this.spawnBurst(this.cx, this.cy, "#fbbf24", 22);
         if (this.alignmentProgress >= 100) {
           this.alignmentProgress = 0;
           this.level += 1;
+          this.lightRemaining = this.maxLightTime;
           this.sound.pulse();
           this.shockwaves.push(new Shockwave(this.cx, this.cy, 220, "#fbbf24", 5));
         }
@@ -1164,6 +1181,17 @@ class Game {
     }
 
     this.environment.draw(ctx, this.width, this.height);
+
+    // Light fading darkness overlay
+    const lightRatio = clamp(this.lightRemaining / this.maxLightTime, 0, 1);
+    const darkness = (1 - lightRatio) * 0.82;
+    if (darkness > 0.01) {
+      const darkGrad = ctx.createRadialGradient(this.cx, this.cy, 70, this.cx, this.cy, Math.max(this.width, this.height) * 0.65);
+      darkGrad.addColorStop(0, `rgba(6, 9, 15, ${darkness * 0.35})`);
+      darkGrad.addColorStop(1, `rgba(6, 9, 15, ${darkness})`);
+      ctx.fillStyle = darkGrad;
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
 
     for (const s of this.shockwaves) s.draw(ctx);
     for (const ent of this.entities) ent.draw(ctx);
