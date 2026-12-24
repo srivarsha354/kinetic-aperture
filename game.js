@@ -255,18 +255,31 @@ class Aperture {
   constructor() {
     this.angle = 0;
     this.targetAngle = 0;
+    this.rotateDir = 0; // -1 left, 1 right, 0 none
+    this.angularSpeed = 3.6; // radians per second for keyboard rotation
     this.openAmount = 1; // 1 = wide open gate, 0 = constricted/closed
     this.constricting = false;
     this.baseRadius = 64;
     this.gateHalfArc = 0.52; // ~60 degree open gate when openAmount == 1
+    this.interactionGlow = 0;
+  }
+
+  triggerFeedback(amount = 1) {
+    this.interactionGlow = Math.min(1, Math.max(this.interactionGlow, amount));
   }
 
   update(dt) {
+    if (this.rotateDir !== 0) {
+      this.targetAngle += this.rotateDir * this.angularSpeed * dt;
+      this.triggerFeedback(0.75);
+    }
+
     const diff = angleDiff(this.angle, this.targetAngle);
-    this.angle += diff * Math.min(1, dt * 16);
+    this.angle += diff * Math.min(1, dt * 18);
 
     const targetOpen = this.constricting ? 0 : 1;
     this.openAmount = lerp(this.openAmount, targetOpen, Math.min(1, dt * 18));
+    this.interactionGlow = Math.max(0, this.interactionGlow - dt * 2.8);
   }
 
   getCurrentRadius() {
@@ -319,14 +332,32 @@ class Aperture {
     ctx.arc(0, 0, r, startAngle, endAngle);
     ctx.stroke();
 
-    // Gate guide markers
+    // Gate guide markers & interactive aim indicator
     if (this.openAmount > 0.2) {
-      ctx.shadowBlur = 10;
+      ctx.shadowBlur = 10 + this.interactionGlow * 14;
       ctx.shadowColor = "#38bdf8";
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = this.interactionGlow > 0.15 ? "#bae6fd" : "#38bdf8";
+      ctx.lineWidth = 3 + this.interactionGlow * 2;
       ctx.beginPath();
       ctx.arc(0, 0, r, -gateArc, gateArc);
+      ctx.stroke();
+
+      // Directional aim pointer
+      ctx.fillStyle = this.interactionGlow > 0.15 ? "#fbbf24" : "#38bdf8";
+      ctx.beginPath();
+      ctx.moveTo(r + 14, 0);
+      ctx.lineTo(r + 5, -5);
+      ctx.lineTo(r + 5, 5);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Subtle outer interaction halo
+    if (this.interactionGlow > 0.05) {
+      ctx.strokeStyle = `rgba(94, 234, 212, ${this.interactionGlow * 0.35})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 18, 0, Math.PI * 2);
       ctx.stroke();
     }
 
@@ -641,12 +672,16 @@ class Game {
       const dx = e.clientX - this.cx;
       const dy = e.clientY - this.cy;
       this.aperture.targetAngle = Math.atan2(dy, dx);
+      if (this.state === "PLAYING") {
+        this.aperture.triggerFeedback(0.45);
+      }
     });
 
     window.addEventListener("mousedown", (e) => {
       if (this.state !== "PLAYING") return;
       if (e.button === 0) {
         this.aperture.constricting = true;
+        this.aperture.triggerFeedback(1);
       } else if (e.button === 2) {
         this.triggerPulse();
       }
@@ -655,16 +690,22 @@ class Game {
     window.addEventListener("mouseup", (e) => {
       if (e.button === 0) {
         this.aperture.constricting = false;
+        this.aperture.triggerFeedback(0.6);
       }
     });
 
     window.addEventListener("contextmenu", (e) => e.preventDefault());
 
     window.addEventListener("keydown", (e) => {
-      if (e.code === "Space") {
+      if (e.code === "ArrowLeft" || e.code === "KeyA") {
+        this.aperture.rotateDir = -1;
+      } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+        this.aperture.rotateDir = 1;
+      } else if (e.code === "Space") {
         if (this.state === "PLAYING") {
           e.preventDefault();
           this.aperture.constricting = true;
+          this.aperture.triggerFeedback(1);
         }
       } else if (e.code === "KeyE") {
         if (this.state === "PLAYING") {
@@ -677,8 +718,13 @@ class Game {
     });
 
     window.addEventListener("keyup", (e) => {
-      if (e.code === "Space") {
+      if (e.code === "ArrowLeft" || e.code === "KeyA") {
+        if (this.aperture.rotateDir === -1) this.aperture.rotateDir = 0;
+      } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+        if (this.aperture.rotateDir === 1) this.aperture.rotateDir = 0;
+      } else if (e.code === "Space") {
         this.aperture.constricting = false;
+        this.aperture.triggerFeedback(0.6);
       }
     });
 
