@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>G1370: Kinetic Aperture</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-stat">
+        <span class="label">SCORE</span>
+        <span id="scoreValue" class="value">0</span>
+      </div>
+      <div class="hud-stat">
+        <span class="label">MULTIPLIER</span>
+        <span id="multiplierValue" class="value accent">x1</span>
+      </div>
+      <div class="hud-stat">
+        <span class="label">INTEGRITY</span>
+        <div class="bar-container">
+          <div id="integrityBar" class="bar-fill integrity"></div>
+        </div>
+      </div>
+      <div class="hud-stat">
+        <span class="label">PULSE</span>
+        <div class="bar-container">
+          <div id="pulseBar" class="bar-fill pulse"></div>
+        </div>
+      </div>
+    </div>
+    <button id="muteBtn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+  </div>
+
+  <div id="menuOverlay" class="overlay">
+    <div class="panel">
+      <div class="badge">SYSTEM // G1370</div>
+      <h1>KINETIC APERTURE</h1>
+      <p class="subtitle">Align the aperture blades. Capture <span class="cyan">Photon Cores</span>. Crush <span class="crimson">Void Shards</span>.</p>
+
+      <div class="controls-grid">
+        <div class="control-item"><kbd>MOUSE</kbd><span>Aim Aperture Gate</span></div>
+        <div class="control-item"><kbd>HOLD CLICK / SPACE</kbd><span>Constrict &amp; Crush</span></div>
+        <div class="control-item"><kbd>RIGHT CLICK / E</kbd><span>Kinetic Pulse</span></div>
+        <div class="control-item"><kbd>P / ESC</kbd><span>Pause</span></div>
+      </div>
+
+      <div class="high-score-row">
+        BEST SCORE: <span id="menuHighScore">0</span>
+      </div>
+
+      <button id="startBtn" class="primary-btn">INITIALIZE</button>
+    </div>
+  </div>
+
+  <div id="pauseOverlay" class="overlay hidden">
+    <div class="panel">
+      <h2>SYSTEM PAUSED</h2>
+      <button id="resumeBtn" class="primary-btn">RESUME</button>
+      <button id="restartPauseBtn" class="secondary-btn">RESTART</button>
+    </div>
+  </div>
+
+  <div id="gameOverOverlay" class="overlay hidden">
+    <div class="panel">
+      <div class="badge danger">CORE BREACH</div>
+      <h2>APERTURE OFFLINE</h2>
+      <div class="final-stats">
+        <div class="stat-box">
+          <span class="label">FINAL SCORE</span>
+          <span id="finalScore" class="value">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="label">BEST SCORE</span>
+          <span id="finalHighScore" class="value accent">0</span>
+        </div>
+      </div>
+      <button id="restartBtn" class="primary-btn">REINITIALIZE</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

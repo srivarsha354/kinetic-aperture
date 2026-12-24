@@ -1,0 +1,936 @@
+/**
+ * G1370: Kinetic Aperture
+ * 2D HTML5 Canvas Arcade Game
+ */
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+// UI Elements
+const hud = document.getElementById("hud");
+const scoreValue = document.getElementById("scoreValue");
+const multiplierValue = document.getElementById("multiplierValue");
+const integrityBar = document.getElementById("integrityBar");
+const pulseBar = document.getElementById("pulseBar");
+const muteBtn = document.getElementById("muteBtn");
+
+const menuOverlay = document.getElementById("menuOverlay");
+const pauseOverlay = document.getElementById("pauseOverlay");
+const gameOverOverlay = document.getElementById("gameOverOverlay");
+
+const menuHighScore = document.getElementById("menuHighScore");
+const finalScore = document.getElementById("finalScore");
+const finalHighScore = document.getElementById("finalHighScore");
+
+const startBtn = document.getElementById("startBtn");
+const resumeBtn = document.getElementById("resumeBtn");
+const restartPauseBtn = document.getElementById("restartPauseBtn");
+const restartBtn = document.getElementById("restartBtn");
+
+const STORAGE_KEY = "g1370_kinetic_aperture_highscore";
+
+// Utility math helpers
+function clamp(val, min, max) {
+  return Math.max(min, Math.min(max, val));
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function angleDiff(a, b) {
+  let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return diff;
+}
+
+/**
+ * Lightweight procedural Web Audio synthesizer
+ */
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        this.ctx = new AudioCtx();
+      }
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume();
+    }
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    return this.muted;
+  }
+
+  playTone(freq, duration, type = "sine", volume = 0.12, slideTo = null) {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo) {
+      osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+    }
+
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  capture(multiplier) {
+    const base = 440 + Math.min(multiplier * 40, 400);
+    this.playTone(base, 0.14, "triangle", 0.12, base * 1.35);
+  }
+
+  crush() {
+    this.playTone(160, 0.12, "sawtooth", 0.1, 65);
+  }
+
+  hit() {
+    this.playTone(110, 0.28, "square", 0.16, 40);
+  }
+
+  pulse() {
+    this.playTone(220, 0.45, "sine", 0.2, 55);
+    this.playTone(660, 0.3, "triangle", 0.1, 180);
+  }
+}
+
+/**
+ * Visual particle for impacts, captures, and ambient energy
+ */
+class Particle {
+  constructor(x, y, vx, vy, color, size, life) {
+    this.x = x;
+    this.y = y;
+    this.vx = vx;
+    this.vy = vy;
+    this.color = color;
+    this.size = size;
+    this.life = life;
+    this.maxLife = life;
+  }
+
+  update(dt) {
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.vx *= 0.96;
+    this.vy *= 0.96;
+    this.life -= dt;
+  }
+
+  draw(ctx) {
+    const alpha = clamp(this.life / this.maxLife, 0, 1);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = this.color;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size * alpha, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+}
+
+/**
+ * Expanding ring shockwave
+ */
+class Shockwave {
+  constructor(x, y, maxRadius, color, lineWidth = 4) {
+    this.x = x;
+    this.y = y;
+    this.radius = 20;
+    this.maxRadius = maxRadius;
+    this.color = color;
+    this.lineWidth = lineWidth;
+    this.life = 0.45;
+    this.maxLife = 0.45;
+  }
+
+  update(dt) {
+    this.life -= dt;
+    const progress = 1 - clamp(this.life / this.maxLife, 0, 1);
+    this.radius = lerp(20, this.maxRadius, 1 - Math.pow(1 - progress, 3));
+  }
+
+  draw(ctx) {
+    const alpha = clamp(this.life / this.maxLife, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.strokeStyle = this.color;
+    ctx.lineWidth = this.lineWidth * alpha;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/**
+ * Incoming Photon Core (cyan/gold) or Void Shard (crimson)
+ */
+class Entity {
+  constructor(x, y, vx, vy, type) {
+    this.x = x;
+    this.y = y;
+    this.vx = vx;
+    this.vy = vy;
+    this.type = type; // "core" | "shard"
+    this.radius = type === "core" ? 10 : 12;
+    this.angle = Math.atan2(vy, vx);
+    this.spin = (Math.random() - 0.5) * 6;
+    this.rot = Math.random() * Math.PI * 2;
+    this.dead = false;
+  }
+
+  update(dt) {
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.rot += this.spin * dt;
+  }
+
+  draw(ctx) {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.rot);
+
+    if (this.type === "core") {
+      ctx.shadowBlur = 14;
+      ctx.shadowColor = "#38bdf8";
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#e0f2fe";
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.shadowBlur = 14;
+      ctx.shadowColor = "#f43f5e";
+      ctx.fillStyle = "#f43f5e";
+      ctx.beginPath();
+      const spikes = 4;
+      for (let i = 0; i < spikes * 2; i++) {
+        const r = i % 2 === 0 ? this.radius * 1.25 : this.radius * 0.55;
+        const a = (i * Math.PI) / spikes;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+}
+
+/**
+ * Central Kinetic Aperture controlled by the player
+ */
+class Aperture {
+  constructor() {
+    this.angle = 0;
+    this.targetAngle = 0;
+    this.openAmount = 1; // 1 = wide open gate, 0 = constricted/closed
+    this.constricting = false;
+    this.baseRadius = 64;
+    this.gateHalfArc = 0.52; // ~60 degree open gate when openAmount == 1
+  }
+
+  update(dt) {
+    const diff = angleDiff(this.angle, this.targetAngle);
+    this.angle += diff * Math.min(1, dt * 16);
+
+    const targetOpen = this.constricting ? 0 : 1;
+    this.openAmount = lerp(this.openAmount, targetOpen, Math.min(1, dt * 18));
+  }
+
+  getCurrentRadius() {
+    return lerp(34, this.baseRadius, this.openAmount);
+  }
+
+  isAngleInGate(incomingAngle) {
+    if (this.openAmount < 0.35) return false;
+    const diff = Math.abs(angleDiff(this.angle, incomingAngle));
+    return diff <= this.gateHalfArc * this.openAmount;
+  }
+
+  draw(ctx, cx, cy, pulseReady) {
+    const r = this.getCurrentRadius();
+    const gateArc = this.gateHalfArc * this.openAmount;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Inner core glow
+    const coreGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
+    coreGrad.addColorStop(0, pulseReady ? "#fbbf24" : "#38bdf8");
+    coreGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Inner core ring
+    ctx.strokeStyle = pulseReady ? "#fbbf24" : "#38bdf8";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Aperture shutter ring
+    ctx.rotate(this.angle);
+    ctx.lineCap = "round";
+
+    // Armored shutter arc (everything outside the gate)
+    const startAngle = gateArc;
+    const endAngle = Math.PI * 2 - gateArc;
+
+    ctx.shadowBlur = 16;
+    ctx.shadowColor = this.constricting ? "#f43f5e" : "#38bdf8";
+    ctx.strokeStyle = this.constricting ? "#fb7185" : "#e2e8f0";
+    ctx.lineWidth = 10;
+
+    ctx.beginPath();
+    ctx.arc(0, 0, r, startAngle, endAngle);
+    ctx.stroke();
+
+    // Gate guide markers
+    if (this.openAmount > 0.2) {
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = "#38bdf8";
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, -gateArc, gateArc);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}
+
+/**
+ * Wind-powered Clockwork Workshop Environment
+ * Renders atmospheric sky, clouds, distant windmills, interlocking gears,
+ * mechanical structures, and drifting wind motes.
+ */
+class Environment {
+  constructor() {
+    this.time = 0;
+    this.gears = [
+      { rx: 0.1, ry: 0.18, radius: 92, teeth: 16, speed: 0.22, color: "#3b2f2f", rim: "#7c5c3e", spokes: 6 },
+      { rx: 0.21, ry: 0.12, radius: 54, teeth: 10, speed: -0.37, color: "#2d3344", rim: "#9a744b", spokes: 4 },
+      { rx: 0.88, ry: 0.2, radius: 108, teeth: 18, speed: -0.18, color: "#352c2b", rim: "#8a6642", spokes: 6 },
+      { rx: 0.78, ry: 0.14, radius: 58, teeth: 11, speed: 0.34, color: "#2a3040", rim: "#a97e50", spokes: 5 },
+      { rx: 0.12, ry: 0.84, radius: 115, teeth: 20, speed: -0.16, color: "#2b2a33", rim: "#8f6a45", spokes: 6 },
+      { rx: 0.24, ry: 0.9, radius: 62, teeth: 12, speed: 0.3, color: "#3a302e", rim: "#b08454", spokes: 4 },
+      { rx: 0.86, ry: 0.85, radius: 124, teeth: 22, speed: 0.15, color: "#2c2b35", rim: "#8c6742", spokes: 6 },
+      { rx: 0.74, ry: 0.92, radius: 64, teeth: 12, speed: -0.29, color: "#3a312f", rim: "#b58958", spokes: 5 },
+      { rx: 0.5, ry: 0.5, radius: 155, teeth: 28, speed: 0.08, color: "rgba(35, 41, 58, 0.55)", rim: "rgba(180, 134, 82, 0.35)", spokes: 8 }
+    ];
+
+    this.windmills = [
+      { rx: 0.18, ry: 0.66, scale: 0.85, speed: 0.65, blades: 4, towerH: 150 },
+      { rx: 0.82, ry: 0.68, scale: 0.95, speed: 0.52, blades: 6, towerH: 170 },
+      { rx: 0.34, ry: 0.72, scale: 0.55, speed: 0.85, blades: 4, towerH: 105 },
+      { rx: 0.67, ry: 0.73, scale: 0.6, speed: 0.75, blades: 4, towerH: 112 }
+    ];
+
+    this.clouds = Array.from({ length: 7 }, (_, i) => ({
+      x: (i / 7) * 1.2,
+      y: 0.1 + (i % 3) * 0.11,
+      w: 140 + (i % 3) * 70,
+      h: 28 + (i % 2) * 14,
+      speed: 0.008 + (i % 4) * 0.004,
+      alpha: 0.08 + (i % 3) * 0.03
+    }));
+
+    this.motes = Array.from({ length: 36 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1 + Math.random() * 2,
+      vx: 0.015 + Math.random() * 0.03,
+      vy: (Math.random() - 0.5) * 0.008,
+      alpha: 0.2 + Math.random() * 0.45
+    }));
+  }
+
+  update(dt) {
+    this.time += dt;
+    for (const c of this.clouds) {
+      c.x += c.speed * dt;
+      if (c.x > 1.2) c.x = -0.2;
+    }
+    for (const m of this.motes) {
+      m.x += m.vx * dt;
+      m.y += (m.vy + Math.sin(this.time * 1.5 + m.x * 10) * 0.004) * dt;
+      if (m.x > 1.05) m.x = -0.05;
+      if (m.y < -0.05) m.y = 1.05;
+      if (m.y > 1.05) m.y = -0.05;
+    }
+  }
+
+  drawGear(ctx, x, y, radius, teeth, angle, fill, rim, spokes) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    const outerR = radius;
+    const innerR = radius * 0.86;
+    const holeR = radius * 0.62;
+
+    // Gear teeth & body
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const step = (Math.PI * 2) / teeth;
+    for (let i = 0; i < teeth; i++) {
+      const a0 = i * step;
+      const a1 = a0 + step * 0.22;
+      const a2 = a0 + step * 0.48;
+      const a3 = a0 + step * 0.72;
+      if (i === 0) ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+      else ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+      ctx.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
+      ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+      ctx.lineTo(Math.cos(a3) * innerR, Math.sin(a3) * innerR);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner cutout ring
+    ctx.fillStyle = "#161c2c";
+    ctx.beginPath();
+    ctx.arc(0, 0, holeR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Spokes
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = Math.max(3, radius * 0.08);
+    for (let i = 0; i < spokes; i++) {
+      const a = (i * Math.PI * 2) / spokes;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * holeR, Math.sin(a) * holeR);
+      ctx.stroke();
+    }
+
+    // Center hub
+    ctx.fillStyle = rim;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  drawWindmill(ctx, x, y, scale, speed, blades, towerH) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    // Lattice tower
+    ctx.strokeStyle = "rgba(180, 140, 95, 0.35)";
+    ctx.fillStyle = "rgba(25, 30, 46, 0.85)";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(-22, towerH);
+    ctx.lineTo(-8, 0);
+    ctx.lineTo(8, 0);
+    ctx.lineTo(22, towerH);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Cross braces
+    for (let h = 25; h < towerH; h += 30) {
+      const w = lerp(8, 21, h / towerH);
+      ctx.beginPath();
+      ctx.moveTo(-w, h);
+      ctx.lineTo(w, h);
+      ctx.stroke();
+    }
+
+    // Spinning wind blades
+    ctx.rotate(this.time * speed);
+    for (let i = 0; i < blades; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI * 2) / blades);
+      ctx.fillStyle = "rgba(235, 208, 168, 0.22)";
+      ctx.strokeStyle = "rgba(217, 160, 91, 0.55)";
+      ctx.lineWidth = 1.5;
+
+      ctx.beginPath();
+      ctx.moveTo(0, -3);
+      ctx.lineTo(78, -9);
+      ctx.lineTo(84, 5);
+      ctx.lineTo(0, 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Hub
+    ctx.fillStyle = "#d9a05b";
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  draw(ctx, width, height) {
+    // 1. Atmospheric twilight sky gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+    skyGrad.addColorStop(0, "#0f1526");
+    skyGrad.addColorStop(0.45, "#1b253b");
+    skyGrad.addColorStop(0.78, "#2c3548");
+    skyGrad.addColorStop(1, "#3f333a");
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Soft horizon glow
+    const horizonGrad = ctx.createRadialGradient(width * 0.5, height * 0.78, 20, width * 0.5, height * 0.78, width * 0.6);
+    horizonGrad.addColorStop(0, "rgba(245, 158, 11, 0.14)");
+    horizonGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
+    ctx.fillStyle = horizonGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // 2. Drifting stylized clouds
+    for (const c of this.clouds) {
+      ctx.fillStyle = `rgba(226, 232, 240, ${c.alpha})`;
+      ctx.beginPath();
+      ctx.roundRect(c.x * width, c.y * height, c.w, c.h, c.h / 2);
+      ctx.fill();
+    }
+
+    // 3. Distant mechanical horizon & windmills
+    for (const wm of this.windmills) {
+      this.drawWindmill(ctx, wm.rx * width, wm.ry * height, wm.scale, wm.speed, wm.blades, wm.towerH);
+    }
+
+    // 4. Workshop floor & overhead brass gantry pipes
+    ctx.fillStyle = "#121622";
+    ctx.fillRect(0, height * 0.84, width, height * 0.16);
+    ctx.strokeStyle = "rgba(217, 160, 91, 0.35)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, height * 0.84);
+    ctx.lineTo(width, height * 0.84);
+    ctx.stroke();
+
+    // Overhead structural beam
+    ctx.fillStyle = "#141926";
+    ctx.fillRect(0, 0, width, 16);
+    ctx.strokeStyle = "rgba(217, 160, 91, 0.28)";
+    ctx.beginPath();
+    ctx.moveTo(0, 16);
+    ctx.lineTo(width, 16);
+    ctx.stroke();
+
+    // 5. Interlocking clockwork gears
+    for (const g of this.gears) {
+      this.drawGear(
+        ctx,
+        g.rx * width,
+        g.ry * height,
+        g.radius,
+        g.teeth,
+        this.time * g.speed,
+        g.color,
+        g.rim,
+        g.spokes
+      );
+    }
+
+    // 6. Subtle wind currents & drifting motes
+    ctx.strokeStyle = "rgba(226, 232, 240, 0.05)";
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 4; i++) {
+      const y = height * (0.22 + i * 0.16);
+      const offset = ((this.time * 45 + i * 180) % (width + 300)) - 150;
+      ctx.beginPath();
+      ctx.moveTo(offset, y);
+      ctx.quadraticCurveTo(offset + 70, y - 10, offset + 140, y);
+      ctx.stroke();
+    }
+
+    for (const m of this.motes) {
+      ctx.fillStyle = `rgba(253, 230, 138, ${m.alpha})`;
+      ctx.beginPath();
+      ctx.arc(m.x * width, m.y * height, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+/**
+ * Main Game Controller
+ */
+class Game {
+  constructor() {
+    this.state = "MENU"; // MENU | PLAYING | PAUSED | GAMEOVER
+    this.width = 0;
+    this.height = 0;
+    this.cx = 0;
+    this.cy = 0;
+
+    this.sound = new SoundEngine();
+    this.environment = new Environment();
+    this.aperture = new Aperture();
+
+    this.entities = [];
+    this.particles = [];
+    this.shockwaves = [];
+
+    this.score = 0;
+    this.multiplier = 1;
+    this.integrity = 100;
+    this.pulseEnergy = 0;
+    this.highScore = parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10);
+
+    this.spawnTimer = 0;
+    this.elapsed = 0;
+    this.screenShake = 0;
+    this.lastTime = performance.now();
+
+    this.initEvents();
+    this.resize();
+    this.updateHighScoreUI();
+    requestAnimationFrame((t) => this.loop(t));
+  }
+
+  initEvents() {
+    window.addEventListener("resize", () => this.resize());
+
+    window.addEventListener("mousemove", (e) => {
+      const dx = e.clientX - this.cx;
+      const dy = e.clientY - this.cy;
+      this.aperture.targetAngle = Math.atan2(dy, dx);
+    });
+
+    window.addEventListener("mousedown", (e) => {
+      if (this.state !== "PLAYING") return;
+      if (e.button === 0) {
+        this.aperture.constricting = true;
+      } else if (e.button === 2) {
+        this.triggerPulse();
+      }
+    });
+
+    window.addEventListener("mouseup", (e) => {
+      if (e.button === 0) {
+        this.aperture.constricting = false;
+      }
+    });
+
+    window.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space") {
+        if (this.state === "PLAYING") {
+          e.preventDefault();
+          this.aperture.constricting = true;
+        }
+      } else if (e.code === "KeyE") {
+        if (this.state === "PLAYING") {
+          this.triggerPulse();
+        }
+      } else if (e.code === "KeyP" || e.code === "Escape") {
+        if (this.state === "PLAYING") this.pause();
+        else if (this.state === "PAUSED") this.resume();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "Space") {
+        this.aperture.constricting = false;
+      }
+    });
+
+    startBtn.addEventListener("click", () => this.start());
+    restartBtn.addEventListener("click", () => this.start());
+    restartPauseBtn.addEventListener("click", () => this.start());
+    resumeBtn.addEventListener("click", () => this.resume());
+
+    muteBtn.addEventListener("click", () => {
+      const muted = this.sound.toggleMute();
+      muteBtn.textContent = muted ? "🔇" : "🔊";
+    });
+  }
+
+  resize() {
+    const dpr = window.devicePixelRatio || 1;
+    this.width = window.innerWidth;
+    this.height = window.innerHeight;
+    canvas.width = Math.floor(this.width * dpr);
+    canvas.height = Math.floor(this.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    this.cx = this.width / 2;
+    this.cy = this.height / 2;
+  }
+
+  start() {
+    this.sound.init();
+    this.state = "PLAYING";
+    this.entities = [];
+    this.particles = [];
+    this.shockwaves = [];
+
+    this.score = 0;
+    this.multiplier = 1;
+    this.integrity = 100;
+    this.pulseEnergy = 35;
+    this.spawnTimer = 0.5;
+    this.elapsed = 0;
+    this.screenShake = 0;
+
+    menuOverlay.classList.add("hidden");
+    pauseOverlay.classList.add("hidden");
+    gameOverOverlay.classList.add("hidden");
+    hud.classList.remove("hidden");
+
+    this.updateHUD();
+  }
+
+  pause() {
+    this.state = "PAUSED";
+    pauseOverlay.classList.remove("hidden");
+  }
+
+  resume() {
+    this.state = "PLAYING";
+    pauseOverlay.classList.add("hidden");
+    this.lastTime = performance.now();
+  }
+
+  gameOver() {
+    this.state = "GAMEOVER";
+    if (this.score > this.highScore) {
+      this.highScore = this.score;
+      localStorage.setItem(STORAGE_KEY, String(this.highScore));
+    }
+    finalScore.textContent = this.score;
+    finalHighScore.textContent = this.highScore;
+    this.updateHighScoreUI();
+
+    hud.classList.add("hidden");
+    gameOverOverlay.classList.remove("hidden");
+  }
+
+  updateHighScoreUI() {
+    menuHighScore.textContent = this.highScore;
+  }
+
+  updateHUD() {
+    scoreValue.textContent = this.score;
+    multiplierValue.textContent = `x${this.multiplier}`;
+    integrityBar.style.width = `${clamp(this.integrity, 0, 100)}%`;
+    pulseBar.style.width = `${clamp(this.pulseEnergy, 0, 100)}%`;
+  }
+
+  triggerPulse() {
+    if (this.pulseEnergy < 100) return;
+    this.pulseEnergy = 0;
+    this.sound.pulse();
+    this.screenShake = 14;
+    this.shockwaves.push(new Shockwave(this.cx, this.cy, Math.max(this.width, this.height) * 0.55, "#fbbf24", 6));
+
+    for (const ent of this.entities) {
+      if (ent.dead) continue;
+      ent.dead = true;
+      if (ent.type === "shard") {
+        this.score += 25 * this.multiplier;
+        this.spawnBurst(ent.x, ent.y, "#fbbf24", 12);
+      } else {
+        this.score += 15 * this.multiplier;
+        this.spawnBurst(ent.x, ent.y, "#38bdf8", 10);
+      }
+    }
+    this.updateHUD();
+  }
+
+  spawnEntity() {
+    const angle = Math.random() * Math.PI * 2;
+    const spawnDist = Math.hypot(this.width, this.height) * 0.55 + 30;
+    const x = this.cx + Math.cos(angle) * spawnDist;
+    const y = this.cy + Math.sin(angle) * spawnDist;
+
+    const speed = 135 + Math.min(this.elapsed * 3.2, 220) + Math.random() * 40;
+    const vx = -Math.cos(angle) * speed;
+    const vy = -Math.sin(angle) * speed;
+
+    const isCore = Math.random() < 0.48;
+    this.entities.push(new Entity(x, y, vx, vy, isCore ? "core" : "shard"));
+  }
+
+  spawnBurst(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 60 + Math.random() * 200;
+      this.particles.push(
+        new Particle(x, y, Math.cos(a) * spd, Math.sin(a) * spd, color, 2 + Math.random() * 3, 0.35 + Math.random() * 0.3)
+      );
+    }
+  }
+
+  update(dt) {
+    this.environment.update(dt);
+    if (this.state !== "PLAYING") return;
+
+    this.elapsed += dt;
+    this.screenShake = Math.max(0, this.screenShake - dt * 35);
+    this.aperture.update(dt);
+
+    // Spawn logic
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0) {
+      this.spawnEntity();
+      const interval = Math.max(0.28, 1.15 - this.elapsed * 0.012);
+      this.spawnTimer = interval;
+    }
+
+    const ringRadius = this.aperture.getCurrentRadius();
+
+    for (const ent of this.entities) {
+      if (ent.dead) continue;
+      ent.update(dt);
+
+      const dx = ent.x - this.cx;
+      const dy = ent.y - this.cy;
+      const dist = Math.hypot(dx, dy);
+      const incomingAngle = Math.atan2(dy, dx);
+
+      // Check ring interaction
+      if (dist <= ringRadius + ent.radius && dist >= ringRadius - 14) {
+        const inGate = this.aperture.isAngleInGate(incomingAngle);
+
+        if (!inGate) {
+          // Blocked/Crushed by shutter blades
+          ent.dead = true;
+          if (ent.type === "shard") {
+            this.sound.crush();
+            this.score += 15 * this.multiplier;
+            this.pulseEnergy = Math.min(100, this.pulseEnergy + 8);
+            this.spawnBurst(ent.x, ent.y, "#f43f5e", 14);
+          } else {
+            // Crushed a photon core
+            this.multiplier = 1;
+            this.spawnBurst(ent.x, ent.y, "#94a3b8", 8);
+          }
+          this.updateHUD();
+        }
+      } else if (dist <= 20) {
+        // Reached the center core
+        ent.dead = true;
+        if (ent.type === "core") {
+          this.sound.capture(this.multiplier);
+          this.score += 50 * this.multiplier;
+          this.multiplier = Math.min(12, this.multiplier + 1);
+          this.pulseEnergy = Math.min(100, this.pulseEnergy + 14);
+          this.shockwaves.push(new Shockwave(this.cx, this.cy, 95, "#38bdf8", 3));
+          this.spawnBurst(this.cx, this.cy, "#38bdf8", 16);
+        } else {
+          this.sound.hit();
+          this.integrity -= 20;
+          this.multiplier = 1;
+          this.screenShake = 12;
+          this.shockwaves.push(new Shockwave(this.cx, this.cy, 110, "#f43f5e", 4));
+          this.spawnBurst(this.cx, this.cy, "#f43f5e", 20);
+          if (this.integrity <= 0) {
+            this.integrity = 0;
+            this.updateHUD();
+            this.gameOver();
+            return;
+          }
+        }
+        this.updateHUD();
+      }
+    }
+
+    this.entities = this.entities.filter((e) => !e.dead);
+
+    for (const p of this.particles) p.update(dt);
+    this.particles = this.particles.filter((p) => p.life > 0);
+
+    for (const s of this.shockwaves) s.update(dt);
+    this.shockwaves = this.shockwaves.filter((s) => s.life > 0);
+  }
+
+  drawGrid() {
+    ctx.save();
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.04)";
+    ctx.lineWidth = 1;
+    const step = 48;
+
+    for (let x = this.cx % step; x < this.width; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, this.height);
+      ctx.stroke();
+    }
+    for (let y = this.cy % step; y < this.height; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(this.width, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  draw() {
+    ctx.save();
+    if (this.screenShake > 0) {
+      const sx = (Math.random() - 0.5) * this.screenShake;
+      const sy = (Math.random() - 0.5) * this.screenShake;
+      ctx.translate(sx, sy);
+    }
+
+    this.environment.draw(ctx, this.width, this.height);
+
+    for (const s of this.shockwaves) s.draw(ctx);
+    for (const ent of this.entities) ent.draw(ctx);
+    for (const p of this.particles) p.draw(ctx);
+
+    this.aperture.draw(ctx, this.cx, this.cy, this.pulseEnergy >= 100);
+
+    ctx.restore();
+  }
+
+  loop(now) {
+    const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+    this.lastTime = now;
+
+    this.update(dt);
+    this.draw();
+
+    requestAnimationFrame((t) => this.loop(t));
+  }
+}
+
+// Initialize game on load
+window.addEventListener("DOMContentLoaded", () => {
+  new Game();
+});
