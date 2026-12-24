@@ -31,9 +31,16 @@ const muteBtn = document.getElementById("muteBtn");
 
 const menuOverlay = document.getElementById("menuOverlay");
 const pauseOverlay = document.getElementById("pauseOverlay");
+const victoryOverlay = document.getElementById("victoryOverlay");
 const gameOverOverlay = document.getElementById("gameOverOverlay");
 
 const menuHighScore = document.getElementById("menuHighScore");
+const victoryTitle = document.getElementById("victoryTitle");
+const victoryScore = document.getElementById("victoryScore");
+const victoryCaptures = document.getElementById("victoryCaptures");
+const nextLevelBtn = document.getElementById("nextLevelBtn");
+const retryVictoryBtn = document.getElementById("retryVictoryBtn");
+const failureReason = document.getElementById("failureReason");
 const finalScore = document.getElementById("finalScore");
 const finalHighScore = document.getElementById("finalHighScore");
 
@@ -840,6 +847,8 @@ class Game {
     restartBtn.addEventListener("click", () => this.start());
     restartPauseBtn.addEventListener("click", () => this.start());
     resumeBtn.addEventListener("click", () => this.resume());
+    nextLevelBtn.addEventListener("click", () => this.startNextLevel());
+    retryVictoryBtn.addEventListener("click", () => this.start());
 
     hudStartBtn.addEventListener("click", () => this.start());
     hudPauseBtn.addEventListener("click", () => {
@@ -886,6 +895,7 @@ class Game {
     this.alignmentProgress = 0;
     this.maxLightTime = 60;
     this.lightRemaining = 60;
+    this.lowMomentumTimer = 0;
     this.spawnTimer = 0.5;
     this.elapsed = 0;
     this.screenShake = 0;
@@ -897,8 +907,30 @@ class Game {
 
     menuOverlay.classList.add("hidden");
     pauseOverlay.classList.add("hidden");
+    victoryOverlay.classList.add("hidden");
     gameOverOverlay.classList.add("hidden");
 
+    this.updateHUD();
+  }
+
+  startNextLevel() {
+    this.level += 1;
+    this.alignmentProgress = 0;
+    this.maxLightTime = 45;
+    this.lightRemaining = this.maxLightTime;
+    this.lowMomentumTimer = 0;
+    this.state = "PLAYING";
+    victoryOverlay.classList.add("hidden");
+    this.lastTime = performance.now();
+    this.updateHUD();
+  }
+
+  showVictory() {
+    this.state = "VICTORY";
+    victoryTitle.textContent = `LEVEL ${this.level} COMPLETE`;
+    victoryScore.textContent = this.score;
+    victoryCaptures.textContent = this.captures;
+    victoryOverlay.classList.remove("hidden");
     this.updateHUD();
   }
 
@@ -915,12 +947,13 @@ class Game {
     this.updateHUD();
   }
 
-  gameOver() {
+  gameOver(reason = "Aperture integrity failed.") {
     this.state = "GAMEOVER";
     if (this.score > this.highScore) {
       this.highScore = this.score;
       localStorage.setItem(STORAGE_KEY, String(this.highScore));
     }
+    failureReason.textContent = reason;
     finalScore.textContent = this.score;
     finalHighScore.textContent = this.highScore;
     this.updateHighScoreUI();
@@ -1032,8 +1065,20 @@ class Game {
     if (this.lightRemaining <= 0) {
       this.lightRemaining = 0;
       this.updateHUD();
-      this.gameOver();
+      this.gameOver("The workshop light faded completely.");
       return;
+    }
+
+    // Track prolonged momentum loss (after initial 5s grace period)
+    if (this.elapsed > 5 && this.aperture.momentum <= 2) {
+      this.lowMomentumTimer += dt;
+      if (this.lowMomentumTimer >= 8) {
+        this.updateHUD();
+        this.gameOver("Aperture momentum was lost for too long.");
+        return;
+      }
+    } else {
+      this.lowMomentumTimer = 0;
     }
 
     // Dynamic wind gusts & lulls (introduced gradually in Level 1)
@@ -1086,11 +1131,15 @@ class Game {
         this.spawnBurst(this.cx, this.cy, "#fbbf24", 24);
         this.showCaptureNotification(`SILHOUETTE CAPTURED! +${pts}`);
         if (this.alignmentProgress >= 100) {
+          this.sound.pulse();
+          this.shockwaves.push(new Shockwave(this.cx, this.cy, 220, "#fbbf24", 5));
+          if (this.level === 1) {
+            this.showVictory();
+            return;
+          }
           this.alignmentProgress = 0;
           this.level += 1;
           this.lightRemaining = this.maxLightTime;
-          this.sound.pulse();
-          this.shockwaves.push(new Shockwave(this.cx, this.cy, 220, "#fbbf24", 5));
         }
       }
     } else {

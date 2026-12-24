@@ -118,10 +118,31 @@
     </div>
   </div>
 
+  <div id="victoryOverlay" class="overlay hidden">
+    <div class="panel">
+      <div class="badge">LEVEL COMPLETE</div>
+      <h2 id="victoryTitle">LEVEL 1 COMPLETE</h2>
+      <p class="subtitle">Silhouette captured! The kinetic aperture is synchronized.</p>
+      <div class="final-stats">
+        <div class="stat-box">
+          <span class="label">SCORE</span>
+          <span id="victoryScore" class="value">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="label">CAPTURES</span>
+          <span id="victoryCaptures" class="value accent">0</span>
+        </div>
+      </div>
+      <button id="nextLevelBtn" class="primary-btn">NEXT LEVEL</button>
+      <button id="retryVictoryBtn" class="secondary-btn">RETRY</button>
+    </div>
+  </div>
+
   <div id="gameOverOverlay" class="overlay hidden">
     <div class="panel">
       <div class="badge danger">CORE BREACH</div>
       <h2>APERTURE OFFLINE</h2>
+      <p id="failureReason" class="subtitle">The workshop light faded completely.</p>
       <div class="final-stats">
         <div class="stat-box">
           <span class="label">FINAL SCORE</span>
@@ -132,7 +153,7 @@
           <span id="finalHighScore" class="value accent">0</span>
         </div>
       </div>
-      <button id="restartBtn" class="primary-btn">REINITIALIZE</button>
+      <button id="restartBtn" class="primary-btn">RETRY</button>
     </div>
   </div>
 
