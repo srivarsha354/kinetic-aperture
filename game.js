@@ -366,17 +366,23 @@
     });
   }
 
+  function calculateFocus(target) {
+    if (!player || !target) return 0;
+    const diff = Math.abs(player.irisOpen - target.requiredAperture);
+    return Math.round(Math.max(0, Math.min(100, 100 - diff * 200)));
+  }
+
   function triggerCapture() {
     if (!player) return;
     const isFocused = player.apertureSpread < 0.45;
     fireBullet(player.angle, isFocused ? 860 : 640, isFocused ? 2 : 1, isFocused ? "#34d399" : "#38bdf8");
     player.fireCooldown = 0.14;
 
-    // Check silhouette targets for aperture-matched capture
+    // Check silhouette targets: allow capture only at focus >= 85
     for (const t of targets) {
       if (t.captured) continue;
-      const apertureMatch = Math.abs(player.irisOpen - t.requiredAperture) <= 0.18;
-      if (apertureMatch) {
+      const focus = calculateFocus(t);
+      if (focus >= 85) {
         t.captured = true;
         state.score += 250 * state.combo;
         state.combo = Math.min(12, state.combo + 1);
@@ -677,7 +683,8 @@
 
     // Draw silhouette targets
     for (const t of targets) {
-      const apertureMatch = player ? Math.abs(player.irisOpen - t.requiredAperture) <= 0.18 : false;
+      const focus = calculateFocus(t);
+      const canCapture = focus >= 85;
       ctx.save();
       ctx.translate(t.x, t.y);
 
@@ -691,7 +698,7 @@
         ctx.stroke();
       } else {
         ctx.setLineDash([5, 4]);
-        ctx.strokeStyle = apertureMatch ? "#34d399" : "#fbbf24";
+        ctx.strokeStyle = canCapture ? "#34d399" : "#fbbf24";
         ctx.fillStyle = "rgba(15, 23, 42, 0.55)";
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -702,11 +709,17 @@
 
         // Inner required-aperture silhouette ring
         const innerR = Math.max(4, t.radius * t.requiredAperture);
-        ctx.strokeStyle = apertureMatch ? "rgba(52, 211, 153, 0.85)" : "rgba(251, 191, 36, 0.65)";
+        ctx.strokeStyle = canCapture ? "rgba(52, 211, 153, 0.85)" : "rgba(251, 191, 36, 0.65)";
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(0, 0, innerR, 0, Math.PI * 2);
         ctx.stroke();
+
+        // Display 0-100 focus readout
+        ctx.fillStyle = canCapture ? "#34d399" : "#e2e8f0";
+        ctx.font = "bold 12px Segoe UI, system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`FOCUS ${focus}`, 0, t.radius + 16);
       }
 
       ctx.restore();
