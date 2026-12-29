@@ -219,6 +219,8 @@
   let enemies = [];
   let targets = [];
   let particles = [];
+  let windParticles = [];
+  let captureRings = [];
   let feedbackPopup = null;
 
   function createPlayer() {
@@ -293,6 +295,35 @@
       feedbackPopup.life -= deltaTime;
       if (feedbackPopup.life <= 0) {
         feedbackPopup = null;
+      }
+    }
+
+    // Update wind particles
+    const windSpeed = state.windPhase === "GUST" ? 320 : 65;
+    if (windParticles.length < (state.windPhase === "GUST" ? 36 : 16)) {
+      windParticles.push({
+        x: -20,
+        y: Math.random() * height,
+        len: state.windPhase === "GUST" ? 26 + Math.random() * 24 : 6 + Math.random() * 8,
+        speed: windSpeed * (0.75 + Math.random() * 0.5),
+        alpha: state.windPhase === "GUST" ? 0.25 + Math.random() * 0.25 : 0.12 + Math.random() * 0.15,
+      });
+    }
+    for (let i = windParticles.length - 1; i >= 0; i--) {
+      const wp = windParticles[i];
+      wp.x += wp.speed * deltaTime;
+      if (wp.x > width + 40) {
+        windParticles.splice(i, 1);
+      }
+    }
+
+    // Update capture shockwave rings
+    for (let i = captureRings.length - 1; i >= 0; i--) {
+      const cr = captureRings[i];
+      cr.radius += 160 * deltaTime;
+      cr.life -= deltaTime;
+      if (cr.life <= 0) {
+        captureRings.splice(i, 1);
       }
     }
 
@@ -523,6 +554,7 @@
         state.combo = Math.min(12, state.combo + 1);
         state.comboTimer = 2.6;
         spawnParticles(t.x, t.y, "#34d399", 18, 200);
+        captureRings.push({ x: t.x, y: t.y, radius: t.radius, life: 0.55, maxLife: 0.55 });
         break; // Require separate capture per target lane
       }
     }
@@ -689,6 +721,35 @@
       }
     }
 
+    // Update wind particles
+    const windSpeed = state.windPhase === "GUST" ? 320 : 65;
+    if (windParticles.length < (state.windPhase === "GUST" ? 36 : 16)) {
+      windParticles.push({
+        x: -20,
+        y: Math.random() * height,
+        len: state.windPhase === "GUST" ? 26 + Math.random() * 24 : 6 + Math.random() * 8,
+        speed: windSpeed * (0.75 + Math.random() * 0.5),
+        alpha: state.windPhase === "GUST" ? 0.25 + Math.random() * 0.25 : 0.12 + Math.random() * 0.15,
+      });
+    }
+    for (let i = windParticles.length - 1; i >= 0; i--) {
+      const wp = windParticles[i];
+      wp.x += wp.speed * deltaTime;
+      if (wp.x > width + 40) {
+        windParticles.splice(i, 1);
+      }
+    }
+
+    // Update capture shockwave rings
+    for (let i = captureRings.length - 1; i >= 0; i--) {
+      const cr = captureRings[i];
+      cr.radius += 160 * deltaTime;
+      cr.life -= deltaTime;
+      if (cr.life <= 0) {
+        captureRings.splice(i, 1);
+      }
+    }
+
     updateHUD();
       setState(GameState.LEVEL_COMPLETE);
       return;
@@ -760,6 +821,35 @@
       }
     }
 
+    // Update wind particles
+    const windSpeed = state.windPhase === "GUST" ? 320 : 65;
+    if (windParticles.length < (state.windPhase === "GUST" ? 36 : 16)) {
+      windParticles.push({
+        x: -20,
+        y: Math.random() * height,
+        len: state.windPhase === "GUST" ? 26 + Math.random() * 24 : 6 + Math.random() * 8,
+        speed: windSpeed * (0.75 + Math.random() * 0.5),
+        alpha: state.windPhase === "GUST" ? 0.25 + Math.random() * 0.25 : 0.12 + Math.random() * 0.15,
+      });
+    }
+    for (let i = windParticles.length - 1; i >= 0; i--) {
+      const wp = windParticles[i];
+      wp.x += wp.speed * deltaTime;
+      if (wp.x > width + 40) {
+        windParticles.splice(i, 1);
+      }
+    }
+
+    // Update capture shockwave rings
+    for (let i = captureRings.length - 1; i >= 0; i--) {
+      const cr = captureRings[i];
+      cr.radius += 160 * deltaTime;
+      cr.life -= deltaTime;
+      if (cr.life <= 0) {
+        captureRings.splice(i, 1);
+      }
+    }
+
     updateHUD();
           endGame();
           return;
@@ -785,6 +875,35 @@
       feedbackPopup.life -= deltaTime;
       if (feedbackPopup.life <= 0) {
         feedbackPopup = null;
+      }
+    }
+
+    // Update wind particles
+    const windSpeed = state.windPhase === "GUST" ? 320 : 65;
+    if (windParticles.length < (state.windPhase === "GUST" ? 36 : 16)) {
+      windParticles.push({
+        x: -20,
+        y: Math.random() * height,
+        len: state.windPhase === "GUST" ? 26 + Math.random() * 24 : 6 + Math.random() * 8,
+        speed: windSpeed * (0.75 + Math.random() * 0.5),
+        alpha: state.windPhase === "GUST" ? 0.25 + Math.random() * 0.25 : 0.12 + Math.random() * 0.15,
+      });
+    }
+    for (let i = windParticles.length - 1; i >= 0; i--) {
+      const wp = windParticles[i];
+      wp.x += wp.speed * deltaTime;
+      if (wp.x > width + 40) {
+        windParticles.splice(i, 1);
+      }
+    }
+
+    // Update capture shockwave rings
+    for (let i = captureRings.length - 1; i >= 0; i--) {
+      const cr = captureRings[i];
+      cr.radius += 160 * deltaTime;
+      cr.life -= deltaTime;
+      if (cr.life <= 0) {
+        captureRings.splice(i, 1);
       }
     }
 
@@ -1021,6 +1140,33 @@
         ctx.fillText(`FOCUS ${focus}`, 0, t.radius + 16);
       }
 
+      ctx.restore();
+    }
+
+    // Draw wind particles
+    ctx.save();
+    ctx.strokeStyle = state.windPhase === "GUST" ? "#38bdf8" : "#94a3b8";
+    ctx.lineWidth = 1.5;
+    for (const wp of windParticles) {
+      ctx.globalAlpha = wp.alpha;
+      ctx.beginPath();
+      ctx.moveTo(wp.x, wp.y);
+      ctx.lineTo(wp.x + wp.len, wp.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Draw capture shockwave rings
+    for (const cr of captureRings) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, cr.life / cr.maxLife);
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 3;
+      ctx.shadowColor = "#34d399";
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(cr.x, cr.y, cr.radius, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
 
