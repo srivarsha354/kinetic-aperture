@@ -203,6 +203,7 @@
       radius: 16,
       angle: 0,
       crankVelocity: 0,
+      irisOpen: 0.5,
       apertureSpread: 0.65,
       health: 100,
       maxHealth: 100,
@@ -406,14 +407,21 @@
 
     player.angle += player.crankVelocity * deltaTime;
 
-    // W / S for aperture spread adjustment
-    const apertureSpeed = 1.4;
+    // W / S to open / close mechanical iris blades (speed connected to crank momentum)
+    const baseIrisSpeed = 0.45;
+    const crankBoost = Math.abs(player.crankVelocity) * 0.25;
+    const irisSpeed = baseIrisSpeed + crankBoost;
+
     if (keys.has("KeyW") || keys.has("ArrowUp")) {
-      player.apertureSpread = Math.max(0.25, player.apertureSpread - apertureSpeed * deltaTime);
+      player.irisOpen += irisSpeed * deltaTime;
     }
     if (keys.has("KeyS") || keys.has("ArrowDown")) {
-      player.apertureSpread = Math.min(1.05, player.apertureSpread + apertureSpeed * deltaTime);
+      player.irisOpen -= irisSpeed * deltaTime;
     }
+
+    // Enforce opening limits [0.0, 1.0]
+    player.irisOpen = Math.max(0, Math.min(1, player.irisOpen));
+    player.apertureSpread = 0.25 + player.irisOpen * 0.8;
 
     if (player.invulnTimer > 0) {
       player.invulnTimer -= deltaTime;
@@ -713,6 +721,33 @@
         ctx.beginPath();
         ctx.arc(0, 0, player.radius * 0.65, 0, Math.PI * 2);
         ctx.fill();
+
+        // Animated mechanical iris blades
+        const bladeCount = 8;
+        const irisRadius = player.radius + 4;
+        const bladePivotAngle = (1 - player.irisOpen) * 0.95;
+
+        ctx.save();
+        for (let b = 0; b < bladeCount; b++) {
+          const baseA = (b / bladeCount) * Math.PI * 2;
+          ctx.save();
+          ctx.rotate(baseA);
+          ctx.translate(irisRadius, 0);
+          ctx.rotate(bladePivotAngle);
+
+          ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
+          ctx.strokeStyle = player.focusing ? "#34d399" : "#64748b";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, -4);
+          ctx.lineTo(-irisRadius * (0.95 - player.irisOpen * 0.45), 6);
+          ctx.lineTo(-irisRadius * 0.35, 10);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
 
         // Outer core ring
         ctx.strokeStyle = "#38bdf8";
