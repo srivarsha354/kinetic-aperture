@@ -261,19 +261,34 @@
     });
   }
 
-  function update(dt) {
+  // Background Workshop Gears
+  const gears = [
+    { nx: 0.15, ny: 0.22, radius: 95, teeth: 14, speed: 0.22, angle: 0, color: "rgba(56, 189, 248, 0.08)" },
+    { nx: 0.27, ny: 0.34, radius: 58, teeth: 9, speed: -0.36, angle: 0.4, color: "rgba(148, 163, 184, 0.08)" },
+    { nx: 0.82, ny: 0.2, radius: 120, teeth: 18, speed: -0.16, angle: 0.2, color: "rgba(148, 163, 184, 0.07)" },
+    { nx: 0.72, ny: 0.38, radius: 64, teeth: 10, speed: 0.3, angle: 0.8, color: "rgba(251, 191, 36, 0.06)" },
+    { nx: 0.18, ny: 0.78, radius: 110, teeth: 16, speed: -0.18, angle: 1.1, color: "rgba(148, 163, 184, 0.07)" },
+    { nx: 0.85, ny: 0.82, radius: 85, teeth: 12, speed: 0.25, angle: 0.5, color: "rgba(56, 189, 248, 0.07)" },
+  ];
+
+  function update(deltaTime) {
+    // Continuously animate workshop gears
+    for (const g of gears) {
+      g.angle += g.speed * deltaTime;
+    }
+
     if (!state.running) return;
 
     // Combo decay
     if (state.comboTimer > 0) {
-      state.comboTimer -= dt;
+      state.comboTimer -= deltaTime;
       if (state.comboTimer <= 0) {
         state.combo = 1;
       }
     }
 
     if (state.shake > 0) {
-      state.shake = Math.max(0, state.shake - dt * 28);
+      state.shake = Math.max(0, state.shake - deltaTime * 28);
     }
 
     // Player movement
@@ -292,11 +307,11 @@
 
     const accel = 1800;
     const damping = 0.88;
-    player.vx = (player.vx + moveX * accel * dt) * Math.pow(damping, dt * 60);
-    player.vy = (player.vy + moveY * accel * dt) * Math.pow(damping, dt * 60);
+    player.vx = (player.vx + moveX * accel * deltaTime) * Math.pow(damping, deltaTime * 60);
+    player.vy = (player.vy + moveY * accel * deltaTime) * Math.pow(damping, deltaTime * 60);
 
-    player.x += player.vx * dt;
-    player.y += player.vy * dt;
+    player.x += player.vx * deltaTime;
+    player.y += player.vy * deltaTime;
 
     // Keep inside arena
     player.x = Math.max(player.radius, Math.min(width - player.radius, player.x));
@@ -306,21 +321,21 @@
     player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
 
     if (player.invulnTimer > 0) {
-      player.invulnTimer -= dt;
+      player.invulnTimer -= deltaTime;
     }
 
     // Focus mode (Right click or Shift)
     const wantsFocus = mouse.rightDown || keys.has("ShiftLeft") || keys.has("ShiftRight");
     if (wantsFocus && player.apertureEnergy > 2) {
       player.focusing = true;
-      player.apertureEnergy = Math.max(0, player.apertureEnergy - 32 * dt);
+      player.apertureEnergy = Math.max(0, player.apertureEnergy - 32 * deltaTime);
     } else {
       player.focusing = false;
-      player.apertureEnergy = Math.min(player.maxApertureEnergy, player.apertureEnergy + 14 * dt);
+      player.apertureEnergy = Math.min(player.maxApertureEnergy, player.apertureEnergy + 14 * deltaTime);
     }
 
     // Firing
-    player.fireCooldown -= dt;
+    player.fireCooldown -= deltaTime;
     const wantsFire = mouse.down || keys.has("Space");
     if (wantsFire && player.fireCooldown <= 0) {
       if (player.focusing) {
@@ -334,7 +349,7 @@
 
     // Wave spawning
     if (state.enemiesToSpawn > 0) {
-      state.spawnTimer -= dt;
+      state.spawnTimer -= deltaTime;
       if (state.spawnTimer <= 0) {
         spawnEnemy();
         state.enemiesToSpawn--;
@@ -350,9 +365,9 @@
     // Update bullets
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i];
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      b.life -= dt;
+      b.x += b.vx * deltaTime;
+      b.y += b.vy * deltaTime;
+      b.life -= deltaTime;
 
       if (b.life <= 0 || b.x < -50 || b.x > width + 50 || b.y < -50 || b.y > height + 50) {
         bullets.splice(i, 1);
@@ -366,9 +381,9 @@
       const dy = player.y - e.y;
       const dist = Math.hypot(dx, dy) || 1;
 
-      e.x += (dx / dist) * e.speed * dt;
-      e.y += (dy / dist) * e.speed * dt;
-      e.angle += dt * 2.5;
+      e.x += (dx / dist) * e.speed * deltaTime;
+      e.y += (dy / dist) * e.speed * deltaTime;
+      e.angle += deltaTime * 2.5;
 
       // Bullet collisions
       let destroyed = false;
@@ -415,11 +430,11 @@
     // Update particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
+      p.x += p.vx * deltaTime;
+      p.y += p.vy * deltaTime;
       p.vx *= 0.94;
       p.vy *= 0.94;
-      p.life -= dt;
+      p.life -= deltaTime;
       if (p.life <= 0) {
         particles.splice(i, 1);
       }
@@ -428,9 +443,75 @@
     updateHUD();
   }
 
-  function drawGrid() {
+  function drawGear(x, y, radius, teeth, angle, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.strokeStyle = color;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.35)";
+    ctx.lineWidth = 2;
+
+    const outerR = radius + 10;
+    const innerR = radius;
+    const step = (Math.PI * 2) / teeth;
+
+    ctx.beginPath();
+    for (let i = 0; i < teeth; i++) {
+      const a0 = i * step;
+      const a1 = a0 + step * 0.25;
+      const a2 = a0 + step * 0.5;
+      const a3 = a0 + step * 0.75;
+
+      if (i === 0) ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+      else ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+
+      ctx.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
+      ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+      ctx.lineTo(Math.cos(a3) * innerR, Math.sin(a3) * innerR);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner rim & spokes
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.68, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (let s = 0; s < 4; s++) {
+      const sa = (s * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(sa) * (radius * 0.24), Math.sin(sa) * (radius * 0.24));
+      ctx.lineTo(Math.cos(sa) * (radius * 0.68), Math.sin(sa) * (radius * 0.68));
+      ctx.stroke();
+    }
+
+    // Center hub
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.24, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawWorkshopBackground() {
+    // Dark metallic workshop base
+    const grad = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.5,
+      Math.min(width, height) * 0.1,
+      width * 0.5,
+      height * 0.5,
+      Math.max(width, height) * 0.75
+    );
+    grad.addColorStop(0, "#0d1526");
+    grad.addColorStop(1, "#05070f");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle blueprint / workshop plate grid
     const step = 48;
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.05)";
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.045)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = 0; x < width; x += step) {
@@ -442,12 +523,14 @@
       ctx.lineTo(width, y);
     }
     ctx.stroke();
+
+    // Animated mechanical gears
+    for (const g of gears) {
+      drawGear(g.nx * width, g.ny * height, g.radius, g.teeth, g.angle, g.color);
+    }
   }
 
-  function draw() {
-    ctx.fillStyle = "#060913";
-    ctx.fillRect(0, 0, width, height);
-
+  function render() {
     ctx.save();
     if (state.shake > 0) {
       const sx = (Math.random() - 0.5) * state.shake;
@@ -455,7 +538,7 @@
       ctx.translate(sx, sy);
     }
 
-    drawGrid();
+    drawWorkshopBackground();
 
     // Draw particles
     for (const p of particles) {
@@ -542,11 +625,11 @@
 
   function loop(timestamp) {
     if (!state.lastTime) state.lastTime = timestamp;
-    const dt = Math.min(0.05, (timestamp - state.lastTime) / 1000);
+    const deltaTime = Math.min(0.05, (timestamp - state.lastTime) / 1000);
     state.lastTime = timestamp;
 
-    update(dt);
-    draw();
+    update(deltaTime);
+    render();
     requestAnimationFrame(loop);
   }
 
