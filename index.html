@@ -79,6 +79,7 @@
         <p class="subtitle">Core systems on standby. Press <kbd>Esc</kbd> or <kbd>P</kbd> to resume.</p>
         <div class="button-stack">
           <button id="resumeBtn" class="btn-primary">RESUME</button>
+          <button id="pauseRestartBtn" class="btn-secondary">RESTART</button>
           <button id="pauseMenuBtn" class="btn-secondary">MAIN MENU</button>
         </div>
       </div>
@@ -100,6 +101,29 @@
           </div>
         </div>
         <button id="nextWaveBtn" class="btn-primary">NEXT WAVE</button>
+      </div>
+    </div>
+
+    <!-- Victory Overlay -->
+    <div id="victoryOverlay" class="overlay hidden">
+      <div class="panel">
+        <div class="badge">ALL SECTORS SECURED</div>
+        <h2>VICTORY</h2>
+        <p class="subtitle">All kinetic apertures calibrated and targets captured.</p>
+        <div class="final-stats">
+          <div class="final-stat">
+            <span class="label">FINAL SCORE</span>
+            <span id="victoryScore" class="value">0</span>
+          </div>
+          <div class="final-stat">
+            <span class="label">LEVELS CLEARED</span>
+            <span id="victoryWave" class="value">2</span>
+          </div>
+        </div>
+        <div class="button-stack">
+          <button id="victoryRestartBtn" class="btn-primary">PLAY AGAIN</button>
+          <button id="victoryMenuBtn" class="btn-secondary">MAIN MENU</button>
+        </div>
       </div>
     </div>
 

@@ -7,13 +7,17 @@
   const startOverlay = document.getElementById("startOverlay");
   const pausedOverlay = document.getElementById("pausedOverlay");
   const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
+  const victoryOverlay = document.getElementById("victoryOverlay");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
 
   const startBtn = document.getElementById("startBtn");
   const tutorialBtn = document.getElementById("tutorialBtn");
   const resumeBtn = document.getElementById("resumeBtn");
+  const pauseRestartBtn = document.getElementById("pauseRestartBtn");
   const pauseMenuBtn = document.getElementById("pauseMenuBtn");
   const nextWaveBtn = document.getElementById("nextWaveBtn");
+  const victoryRestartBtn = document.getElementById("victoryRestartBtn");
+  const victoryMenuBtn = document.getElementById("victoryMenuBtn");
   const restartBtn = document.getElementById("restartBtn");
   const gameOverMenuBtn = document.getElementById("gameOverMenuBtn");
 
@@ -26,6 +30,8 @@
   const apertureBar = document.getElementById("apertureBar");
   const clearedWaveEl = document.getElementById("clearedWave");
   const levelScoreEl = document.getElementById("levelScore");
+  const victoryScoreEl = document.getElementById("victoryScore");
+  const victoryWaveEl = document.getElementById("victoryWave");
   const finalScoreEl = document.getElementById("finalScore");
   const finalWaveEl = document.getElementById("finalWave");
 
@@ -144,6 +150,7 @@
     PLAYING: "PLAYING",
     PAUSED: "PAUSED",
     LEVEL_COMPLETE: "LEVEL_COMPLETE",
+    VICTORY: "VICTORY",
     GAME_OVER: "GAME_OVER",
   });
 
@@ -176,6 +183,7 @@
     startOverlay.classList.add("hidden");
     pausedOverlay.classList.add("hidden");
     levelCompleteOverlay.classList.add("hidden");
+    victoryOverlay.classList.add("hidden");
     gameOverOverlay.classList.add("hidden");
     hud.classList.add("hidden");
 
@@ -195,6 +203,10 @@
       clearedWaveEl.textContent = state.wave;
       levelScoreEl.textContent = state.score.toLocaleString();
       levelCompleteOverlay.classList.remove("hidden");
+    } else if (nextState === GameState.VICTORY) {
+      victoryScoreEl.textContent = state.score.toLocaleString();
+      victoryWaveEl.textContent = state.wave;
+      victoryOverlay.classList.remove("hidden");
     } else if (nextState === GameState.GAME_OVER) {
       finalScoreEl.textContent = state.score.toLocaleString();
       finalWaveEl.textContent = state.wave;
@@ -355,7 +367,11 @@
     if (state.outcomeTriggered) return;
     state.outcomeTriggered = true;
     updateHUD();
-    setState(GameState.LEVEL_COMPLETE);
+    if (!state.isTutorial && state.wave >= 2) {
+      setState(GameState.VICTORY);
+    } else {
+      setState(GameState.LEVEL_COMPLETE);
+    }
   }
 
   function triggerLose() {
@@ -1225,8 +1241,11 @@
   startBtn.addEventListener("click", resetGame);
   tutorialBtn.addEventListener("click", startTutorial);
   resumeBtn.addEventListener("click", () => setState(GameState.PLAYING));
+  pauseRestartBtn.addEventListener("click", resetGame);
   pauseMenuBtn.addEventListener("click", () => setState(GameState.MENU));
   nextWaveBtn.addEventListener("click", startNextWave);
+  victoryRestartBtn.addEventListener("click", resetGame);
+  victoryMenuBtn.addEventListener("click", () => setState(GameState.MENU));
   restartBtn.addEventListener("click", resetGame);
   gameOverMenuBtn.addEventListener("click", () => setState(GameState.MENU));
 
