@@ -161,6 +161,7 @@
     displayWaterLevel: 0,
     waterTimer: 20,
     waterWavePhase: 0,
+    outcomeTriggered: false,
     shake: 0,
     spawnTimer: 0,
     enemiesToSpawn: 0,
@@ -267,6 +268,7 @@
     state.displayWaterLevel = 0;
     state.waterTimer = 20;
     state.waterWavePhase = 0;
+    state.outcomeTriggered = false;
     state.shake = 0;
     state.enemiesToSpawn = 6;
     state.spawnTimer = 0.6;
@@ -303,8 +305,22 @@
     setState(GameState.PLAYING);
   }
 
-  function endGame() {
+  function triggerWin() {
+    if (state.outcomeTriggered) return;
+    state.outcomeTriggered = true;
+    updateHUD();
+    setState(GameState.LEVEL_COMPLETE);
+  }
+
+  function triggerLose() {
+    if (state.outcomeTriggered) return;
+    state.outcomeTriggered = true;
+    updateHUD();
     setState(GameState.GAME_OVER);
+  }
+
+  function endGame() {
+    triggerLose();
   }
 
   function updateHUD() {
@@ -476,11 +492,16 @@
     // Gameplay updates only run during PLAYING
     if (state.current !== GameState.PLAYING) return;
 
-    // 85-second countdown timer
+    // 85-second countdown timer (Timeout lose condition)
     state.timeRemaining = Math.max(0, state.timeRemaining - deltaTime);
     if (state.timeRemaining <= 0) {
-      updateHUD();
-      endGame();
+      triggerLose();
+      return;
+    }
+
+    // Win condition: all required silhouette targets captured
+    if (targets.length > 0 && targets.every((t) => t.captured)) {
+      triggerWin();
       return;
     }
 
@@ -506,6 +527,12 @@
     state.displayWaterLevel += (state.waterLevel - state.displayWaterLevel) * Math.min(1, deltaTime * 3);
 
     const submerged = isPlayerSubmerged();
+
+    // Mechanical failure lose condition: full water submersion
+    if (state.displayWaterLevel >= height * 0.7) {
+      triggerLose();
+      return;
+    }
 
     // Alternating wind GUST / LULL phases
     state.windTimer -= deltaTime;
