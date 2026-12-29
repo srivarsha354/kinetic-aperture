@@ -55,15 +55,30 @@
   const mouse = { x: width / 2, y: height / 2, down: false, rightDown: false };
 
   window.addEventListener("keydown", (e) => {
-    keys.add(e.code);
-    if (e.code === "Space" && state.current === GameState.PLAYING) {
+    if (e.repeat) return; // Prevent duplicate event handling on key hold
+
+    const code = e.code;
+    keys.add(code);
+
+    if (code === "Space") {
       e.preventDefault();
-    }
-    if (e.code === "Escape" || e.code === "KeyP") {
+      if (state.current === GameState.PLAYING && player && player.fireCooldown <= 0) {
+        triggerCapture();
+      }
+    } else if (code === "KeyP" || code === "Escape") {
       if (state.current === GameState.PLAYING) {
         setState(GameState.PAUSED);
       } else if (state.current === GameState.PAUSED) {
         setState(GameState.PLAYING);
+      }
+    } else if (code === "KeyR") {
+      if (
+        state.current === GameState.PLAYING ||
+        state.current === GameState.PAUSED ||
+        state.current === GameState.LEVEL_COMPLETE ||
+        state.current === GameState.GAME_OVER
+      ) {
+        resetGame();
       }
     }
   });
@@ -187,6 +202,7 @@
       vy: 0,
       radius: 16,
       angle: 0,
+      apertureSpread: 0.65,
       health: 100,
       maxHealth: 100,
       apertureEnergy: 100,
@@ -321,6 +337,13 @@
     });
   }
 
+  function triggerCapture() {
+    if (!player) return;
+    const isFocused = player.apertureSpread < 0.45;
+    fireBullet(player.angle, isFocused ? 860 : 640, isFocused ? 2 : 1, isFocused ? "#34d399" : "#38bdf8");
+    player.fireCooldown = 0.14;
+  }
+
   // Background Workshop Gears
   const gears = [
     { nx: 0.15, ny: 0.22, radius: 95, teeth: 14, speed: 0.22, angle: 0, color: "rgba(56, 189, 248, 0.08)" },
@@ -354,60 +377,42 @@
       state.shake = Math.max(0, state.shake - deltaTime * 28);
     }
 
-    // Player movement
-    let moveX = 0;
-    let moveY = 0;
-    if (keys.has("KeyW") || keys.has("ArrowUp")) moveY -= 1;
-    if (keys.has("KeyS") || keys.has("ArrowDown")) moveY += 1;
-    if (keys.has("KeyA") || keys.has("ArrowLeft")) moveX -= 1;
-    if (keys.has("KeyD") || keys.has("ArrowRight")) moveX += 1;
-
-    if (moveX !== 0 || moveY !== 0) {
-      const len = Math.hypot(moveX, moveY);
-      moveX /= len;
-      moveY /= len;
+    // A / D for crank (rotate aperture)
+    const crankSpeed = 3.6;
+    if (keys.has("KeyA") || keys.has("ArrowLeft")) {
+      player.angle -= crankSpeed * deltaTime;
+    }
+    if (keys.has("KeyD") || keys.has("ArrowRight")) {
+      player.angle += crankSpeed * deltaTime;
     }
 
-    const accel = 1800;
-    const damping = 0.88;
-    player.vx = (player.vx + moveX * accel * deltaTime) * Math.pow(damping, deltaTime * 60);
-    player.vy = (player.vy + moveY * accel * deltaTime) * Math.pow(damping, deltaTime * 60);
-
-    player.x += player.vx * deltaTime;
-    player.y += player.vy * deltaTime;
-
-    // Keep inside arena
-    player.x = Math.max(player.radius, Math.min(width - player.radius, player.x));
-    player.y = Math.max(player.radius, Math.min(height - player.radius, player.y));
-
-    // Aim aperture toward mouse
-    player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+    // W / S for aperture spread adjustment
+    const apertureSpeed = 1.4;
+    if (keys.has("KeyW") || keys.has("ArrowUp")) {
+      player.apertureSpread = Math.max(0.25, player.apertureSpread - apertureSpeed * deltaTime);
+    }
+    if (keys.has("KeyS") || keys.has("ArrowDown")) {
+      player.apertureSpread = Math.min(1.05, player.apertureSpread + apertureSpeed * deltaTime);
+    }
 
     if (player.invulnTimer > 0) {
       player.invulnTimer -= deltaTime;
     }
 
-    // Focus mode (Right click or Shift)
-    const wantsFocus = mouse.rightDown || keys.has("ShiftLeft") || keys.has("ShiftRight");
+    // Focus mode (Right click or Shift or narrow aperture)
+    const wantsFocus = mouse.rightDown || keys.has("ShiftLeft") || keys.has("ShiftRight") || player.apertureSpread < 0.45;
     if (wantsFocus && player.apertureEnergy > 2) {
       player.focusing = true;
-      player.apertureEnergy = Math.max(0, player.apertureEnergy - 32 * deltaTime);
+      player.apertureEnergy = Math.max(0, player.apertureEnergy - 22 * deltaTime);
     } else {
       player.focusing = false;
       player.apertureEnergy = Math.min(player.maxApertureEnergy, player.apertureEnergy + 14 * deltaTime);
     }
 
-    // Firing
+    // Firing (mouse click)
     player.fireCooldown -= deltaTime;
-    const wantsFire = mouse.down || keys.has("Space");
-    if (wantsFire && player.fireCooldown <= 0) {
-      if (player.focusing) {
-        fireBullet(player.angle, 860, 2, "#34d399");
-        player.fireCooldown = 0.11;
-      } else {
-        fireBullet(player.angle, 640, 1, "#38bdf8");
-        player.fireCooldown = 0.16;
-      }
+    if (mouse.down && player.fireCooldown <= 0) {
+      triggerCapture();
     }
 
     // Wave spawning
@@ -657,7 +662,7 @@
       const blink = player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0;
       if (!blink) {
         // Outer aperture arc
-        const arcSpread = player.focusing ? 0.35 : 0.75;
+        const arcSpread = player.apertureSpread;
         ctx.strokeStyle = player.focusing ? "#34d399" : "#38bdf8";
         ctx.lineWidth = 4;
         ctx.shadowColor = ctx.strokeStyle;
