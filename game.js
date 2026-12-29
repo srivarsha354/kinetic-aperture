@@ -64,7 +64,7 @@
 
     if (code === "Space") {
       e.preventDefault();
-      if (state.current === GameState.PLAYING && player && player.fireCooldown <= 0) {
+      if (state.current === GameState.PLAYING && player && player.fireCooldown <= 0 && !isPlayerSubmerged()) {
         triggerCapture();
       }
     } else if (code === "KeyP" || code === "Escape") {
@@ -157,6 +157,10 @@
     maxTime: 85,
     windPhase: "GUST",
     windTimer: 8,
+    waterLevel: 0,
+    displayWaterLevel: 0,
+    waterTimer: 20,
+    waterWavePhase: 0,
     shake: 0,
     spawnTimer: 0,
     enemiesToSpawn: 0,
@@ -259,6 +263,10 @@
     state.timeRemaining = state.maxTime;
     state.windPhase = "GUST";
     state.windTimer = 8;
+    state.waterLevel = 0;
+    state.displayWaterLevel = 0;
+    state.waterTimer = 20;
+    state.waterWavePhase = 0;
     state.shake = 0;
     state.enemiesToSpawn = 6;
     state.spawnTimer = 0.6;
@@ -395,6 +403,12 @@
     });
   }
 
+  function isPlayerSubmerged() {
+    if (!player || state.displayWaterLevel <= 0) return false;
+    const waterSurfaceY = height - state.displayWaterLevel;
+    return player.y + player.radius > waterSurfaceY;
+  }
+
   function calculateFocus(target) {
     if (!player || !target) return 0;
     const diff = Math.abs(player.irisOpen - target.requiredAperture);
@@ -482,6 +496,17 @@
       state.shake = Math.max(0, state.shake - deltaTime * 28);
     }
 
+    // Rising water every 20 seconds
+    state.waterWavePhase += deltaTime * 2.4;
+    state.waterTimer -= deltaTime;
+    if (state.waterTimer <= 0) {
+      state.waterTimer = 20;
+      state.waterLevel = Math.min(height * 0.72, state.waterLevel + height * 0.18);
+    }
+    state.displayWaterLevel += (state.waterLevel - state.displayWaterLevel) * Math.min(1, deltaTime * 3);
+
+    const submerged = isPlayerSubmerged();
+
     // Alternating wind GUST / LULL phases
     state.windTimer -= deltaTime;
     if (state.windTimer <= 0) {
@@ -518,16 +543,18 @@
 
     player.angle += player.crankVelocity * deltaTime;
 
-    // W / S to open / close mechanical iris blades (speed connected to crank momentum + wind)
+    // W / S to open / close mechanical iris blades (disabled when submerged)
     const baseIrisSpeed = isGust ? 0.6 : 0.4;
     const crankBoost = Math.abs(player.crankVelocity) * 0.25;
     const irisSpeed = baseIrisSpeed + crankBoost;
 
-    if (keys.has("KeyW") || keys.has("ArrowUp")) {
-      player.irisOpen += irisSpeed * deltaTime;
-    }
-    if (keys.has("KeyS") || keys.has("ArrowDown")) {
-      player.irisOpen -= irisSpeed * deltaTime;
+    if (!submerged) {
+      if (keys.has("KeyW") || keys.has("ArrowUp")) {
+        player.irisOpen += irisSpeed * deltaTime;
+      }
+      if (keys.has("KeyS") || keys.has("ArrowDown")) {
+        player.irisOpen -= irisSpeed * deltaTime;
+      }
     }
 
     // Enforce opening limits [0.0, 1.0]
@@ -722,6 +749,34 @@
     ctx.stroke();
 
     ctx.restore();
+
+    // Draw animated rising water
+    if (state.displayWaterLevel > 1) {
+      const waterY = height - state.displayWaterLevel;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, height);
+      for (let x = 0; x <= width; x += 24) {
+        const wave = Math.sin(x * 0.02 + state.waterWavePhase) * 6;
+        ctx.lineTo(x, waterY + wave);
+      }
+      ctx.lineTo(width, height);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(14, 165, 233, 0.24)";
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      if (isPlayerSubmerged() && state.current === GameState.PLAYING) {
+        ctx.fillStyle = "#f43f5e";
+        ctx.font = "800 14px Segoe UI, system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("LOWER CONTROLS SUBMERGED", width * 0.5, Math.max(80, waterY - 14));
+      }
+      ctx.restore();
+    }
 
     // Gradually fade light as countdown timer decreases
     if (state.current === GameState.PLAYING || state.current === GameState.PAUSED) {
@@ -964,6 +1019,34 @@
     }
 
     ctx.restore();
+
+    // Draw animated rising water
+    if (state.displayWaterLevel > 1) {
+      const waterY = height - state.displayWaterLevel;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, height);
+      for (let x = 0; x <= width; x += 24) {
+        const wave = Math.sin(x * 0.02 + state.waterWavePhase) * 6;
+        ctx.lineTo(x, waterY + wave);
+      }
+      ctx.lineTo(width, height);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(14, 165, 233, 0.24)";
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      if (isPlayerSubmerged() && state.current === GameState.PLAYING) {
+        ctx.fillStyle = "#f43f5e";
+        ctx.font = "800 14px Segoe UI, system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("LOWER CONTROLS SUBMERGED", width * 0.5, Math.max(80, waterY - 14));
+      }
+      ctx.restore();
+    }
 
     // Gradually fade light as countdown timer decreases
     if (state.current === GameState.PLAYING || state.current === GameState.PAUSED) {
