@@ -194,6 +194,7 @@
   let enemies = [];
   let targets = [];
   let particles = [];
+  let feedbackPopup = null;
 
   function createPlayer() {
     return {
@@ -254,6 +255,14 @@
     state.spawnTimer = 0.6;
 
     spawnLevelTargets(state.wave);
+    // Update feedback popup
+    if (feedbackPopup) {
+      feedbackPopup.life -= deltaTime;
+      if (feedbackPopup.life <= 0) {
+        feedbackPopup = null;
+      }
+    }
+
     updateHUD();
     setState(GameState.PLAYING);
   }
@@ -265,6 +274,14 @@
     bullets = [];
     player.health = Math.min(player.maxHealth, player.health + 20);
     spawnLevelTargets(state.wave);
+    // Update feedback popup
+    if (feedbackPopup) {
+      feedbackPopup.life -= deltaTime;
+      if (feedbackPopup.life <= 0) {
+        feedbackPopup = null;
+      }
+    }
+
     updateHUD();
     setState(GameState.PLAYING);
   }
@@ -372,6 +389,15 @@
     return Math.round(Math.max(0, Math.min(100, 100 - diff * 200)));
   }
 
+  function showFeedbackPopup(text, color) {
+    feedbackPopup = {
+      text,
+      color,
+      life: 1.2,
+      maxLife: 1.2,
+    };
+  }
+
   function triggerCapture() {
     if (!player) return;
     const isFocused = player.apertureSpread < 0.45;
@@ -379,16 +405,27 @@
     player.fireCooldown = 0.14;
 
     // Check silhouette targets: allow capture only at focus >= 85
+    let capturedAny = false;
+    let hasUncaptured = false;
+
     for (const t of targets) {
       if (t.captured) continue;
+      hasUncaptured = true;
       const focus = calculateFocus(t);
       if (focus >= 85) {
         t.captured = true;
+        capturedAny = true;
         state.score += 250 * state.combo;
         state.combo = Math.min(12, state.combo + 1);
         state.comboTimer = 2.6;
         spawnParticles(t.x, t.y, "#34d399", 18, 200);
       }
+    }
+
+    if (capturedAny) {
+      showFeedbackPopup("Target captured!", "#34d399");
+    } else if (hasUncaptured) {
+      showFeedbackPopup("Focus too low", "#f43f5e");
     }
   }
 
@@ -498,7 +535,15 @@
         state.spawnTimer = Math.max(0.25, 1.05 - state.wave * 0.06);
       }
     } else if (enemies.length === 0) {
-      updateHUD();
+      // Update feedback popup
+    if (feedbackPopup) {
+      feedbackPopup.life -= deltaTime;
+      if (feedbackPopup.life <= 0) {
+        feedbackPopup = null;
+      }
+    }
+
+    updateHUD();
       setState(GameState.LEVEL_COMPLETE);
       return;
     }
@@ -561,7 +606,15 @@
 
         if (player.health <= 0) {
           player.health = 0;
-          updateHUD();
+          // Update feedback popup
+    if (feedbackPopup) {
+      feedbackPopup.life -= deltaTime;
+      if (feedbackPopup.life <= 0) {
+        feedbackPopup = null;
+      }
+    }
+
+    updateHUD();
           endGame();
           return;
         }
@@ -578,6 +631,14 @@
       p.life -= deltaTime;
       if (p.life <= 0) {
         particles.splice(i, 1);
+      }
+    }
+
+    // Update feedback popup
+    if (feedbackPopup) {
+      feedbackPopup.life -= deltaTime;
+      if (feedbackPopup.life <= 0) {
+        feedbackPopup = null;
       }
     }
 
@@ -633,6 +694,21 @@
     ctx.stroke();
 
     ctx.restore();
+
+    // Draw capture feedback popup
+    if (feedbackPopup) {
+      const alpha = Math.min(1, feedbackPopup.life / (feedbackPopup.maxLife * 0.4));
+      const yOffset = (1 - feedbackPopup.life / feedbackPopup.maxLife) * 24;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.font = "800 22px Segoe UI, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = feedbackPopup.color;
+      ctx.shadowColor = feedbackPopup.color;
+      ctx.shadowBlur = 14;
+      ctx.fillText(feedbackPopup.text, width * 0.5, height * 0.22 - yOffset);
+      ctx.restore();
+    }
   }
 
   function drawWorkshopBackground() {
@@ -850,6 +926,21 @@
     }
 
     ctx.restore();
+
+    // Draw capture feedback popup
+    if (feedbackPopup) {
+      const alpha = Math.min(1, feedbackPopup.life / (feedbackPopup.maxLife * 0.4));
+      const yOffset = (1 - feedbackPopup.life / feedbackPopup.maxLife) * 24;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.font = "800 22px Segoe UI, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = feedbackPopup.color;
+      ctx.shadowColor = feedbackPopup.color;
+      ctx.shadowBlur = 14;
+      ctx.fillText(feedbackPopup.text, width * 0.5, height * 0.22 - yOffset);
+      ctx.restore();
+    }
   }
 
   function loop(timestamp) {
