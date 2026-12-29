@@ -202,6 +202,7 @@
       vy: 0,
       radius: 16,
       angle: 0,
+      crankVelocity: 0,
       apertureSpread: 0.65,
       health: 100,
       maxHealth: 100,
@@ -377,14 +378,33 @@
       state.shake = Math.max(0, state.shake - deltaTime * 28);
     }
 
-    // A / D for crank (rotate aperture)
-    const crankSpeed = 3.6;
+    // A / D for mechanical crank with momentum
+    const crankAccel = 10.5;
+    const maxCrankSpeed = 6.5;
+    const crankFriction = 0.92;
+    let cranking = false;
+
     if (keys.has("KeyA") || keys.has("ArrowLeft")) {
-      player.angle -= crankSpeed * deltaTime;
+      player.crankVelocity -= crankAccel * deltaTime;
+      cranking = true;
     }
     if (keys.has("KeyD") || keys.has("ArrowRight")) {
-      player.angle += crankSpeed * deltaTime;
+      player.crankVelocity += crankAccel * deltaTime;
+      cranking = true;
     }
+
+    // Clamp max angular momentum
+    player.crankVelocity = Math.max(-maxCrankSpeed, Math.min(maxCrankSpeed, player.crankVelocity));
+
+    // Gradually decrease momentum when player stops cranking
+    if (!cranking) {
+      player.crankVelocity *= Math.pow(crankFriction, deltaTime * 60);
+      if (Math.abs(player.crankVelocity) < 0.01) {
+        player.crankVelocity = 0;
+      }
+    }
+
+    player.angle += player.crankVelocity * deltaTime;
 
     // W / S for aperture spread adjustment
     const apertureSpeed = 1.4;
@@ -670,6 +690,23 @@
         ctx.beginPath();
         ctx.arc(0, 0, player.radius + 9, player.angle - arcSpread, player.angle + arcSpread);
         ctx.stroke();
+
+        // Mechanical crank arm & handle
+        ctx.save();
+        ctx.rotate(player.angle);
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(player.radius + 14, 0);
+        ctx.stroke();
+
+        // Crank handle grip
+        ctx.fillStyle = "#fbbf24";
+        ctx.beginPath();
+        ctx.arc(player.radius + 14, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
 
         // Core
         ctx.fillStyle = "#e2e8f0";
