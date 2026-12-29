@@ -479,8 +479,8 @@
     fireBullet(player.angle, isFocused ? 860 : 640, isFocused ? 2 : 1, isFocused ? "#34d399" : "#38bdf8");
     player.fireCooldown = 0.14;
 
-    // Check silhouette targets: allow capture only at focus >= 85
-    let capturedAny = false;
+    // Check silhouette targets: allow capture only at focus >= 85 (separate capture per target)
+    let capturedOne = false;
     let hasUncaptured = false;
 
     for (const t of targets) {
@@ -489,15 +489,16 @@
       const focus = calculateFocus(t);
       if (focus >= 85) {
         t.captured = true;
-        capturedAny = true;
+        capturedOne = true;
         state.score += 250 * state.combo;
         state.combo = Math.min(12, state.combo + 1);
         state.comboTimer = 2.6;
         spawnParticles(t.x, t.y, "#34d399", 18, 200);
+        break; // Require separate capture per target lane
       }
     }
 
-    if (capturedAny) {
+    if (capturedOne) {
       showFeedbackPopup("Target captured!", "#34d399");
     } else if (hasUncaptured) {
       showFeedbackPopup("Focus too low", "#f43f5e");
@@ -574,11 +575,12 @@
       state.windTimer = 8;
     }
 
-    // A / D for mechanical crank with momentum (affected by wind phase)
+    // A / D for mechanical crank with momentum (stronger wind lulls in Level 2+)
     const isGust = state.windPhase === "GUST";
-    const crankAccel = isGust ? 10.5 * 1.45 : 10.5 * 0.65;
-    const maxCrankSpeed = isGust ? 7.5 : 5.0;
-    const crankFriction = isGust ? 0.94 : 0.85;
+    const hardLull = !isGust && state.wave >= 2;
+    const crankAccel = isGust ? 10.5 * 1.45 : hardLull ? 10.5 * 0.45 : 10.5 * 0.65;
+    const maxCrankSpeed = isGust ? 7.5 : hardLull ? 4.0 : 5.0;
+    const crankFriction = isGust ? 0.94 : hardLull ? 0.78 : 0.85;
     let cranking = false;
 
     if (keys.has("KeyA") || keys.has("ArrowLeft")) {
@@ -933,6 +935,21 @@
     }
 
     drawWorkshopBackground();
+
+    // Draw independent target lanes in Level 2+
+    if (targets.length === 2) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.14)";
+      ctx.setLineDash([6, 8]);
+      ctx.lineWidth = 1.5;
+      for (const t of targets) {
+        ctx.beginPath();
+        ctx.moveTo(t.x, 70);
+        ctx.lineTo(t.x, height - 40);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Draw silhouette targets
     for (const t of targets) {
