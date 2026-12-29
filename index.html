@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kinetic Aperture</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="hud-stat">
+          <span class="label">SCORE</span>
+          <span id="scoreValue" class="value">0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="label">WAVE</span>
+          <span id="waveValue" class="value">1</span>
+        </div>
+        <div class="hud-stat">
+          <span class="label">COMBO</span>
+          <span id="comboValue" class="value accent">x1</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="bar-group">
+          <span class="label">INTEGRITY</span>
+          <div class="bar-track">
+            <div id="healthBar" class="bar-fill health"></div>
+          </div>
+        </div>
+        <div class="bar-group">
+          <span class="label">APERTURE</span>
+          <div class="bar-track">
+            <div id="apertureBar" class="bar-fill aperture"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Start Overlay -->
+    <div id="startOverlay" class="overlay">
+      <div class="panel">
+        <div class="badge">2D ARCADE SHOOTER</div>
+        <h1>KINETIC APERTURE</h1>
+        <p class="subtitle">Channel kinetic energy through your directional aperture. Deflect, focus, and survive the geometric swarm.</p>
+        <div class="controls-grid">
+          <div class="control-item"><kbd>W A S D</kbd> / <kbd>Arrows</kbd><span>Move</span></div>
+          <div class="control-item"><kbd>Mouse</kbd><span>Aim Aperture</span></div>
+          <div class="control-item"><kbd>Click</kbd> / <kbd>Space</kbd><span>Fire Pulse</span></div>
+          <div class="control-item"><kbd>Right-Click</kbd> / <kbd>Shift</kbd><span>Focus Beam</span></div>
+        </div>
+        <button id="startBtn" class="btn-primary">INITIALIZE CORE</button>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameOverOverlay" class="overlay hidden">
+      <div class="panel">
+        <div class="badge danger">CORE BREACHED</div>
+        <h2>SYSTEM OFFLINE</h2>
+        <div class="final-stats">
+          <div class="final-stat">
+            <span class="label">FINAL SCORE</span>
+            <span id="finalScore" class="value">0</span>
+          </div>
+          <div class="final-stat">
+            <span class="label">WAVE REACHED</span>
+            <span id="finalWave" class="value">1</span>
+          </div>
+        </div>
+        <button id="restartBtn" class="btn-primary">REBOOT CORE</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
