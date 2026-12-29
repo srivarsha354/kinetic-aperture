@@ -318,21 +318,34 @@
 
   function startNextWave() {
     state.isTutorial = false;
-    state.maxTime = 85;
-    state.timeRemaining = 85;
     state.wave++;
+    // Reset all level-specific variables for the new level
+    state.maxTime = state.wave >= 2 ? 60 : 85;
+    state.timeRemaining = state.maxTime;
+    state.combo = 1;
+    state.comboTimer = 0;
+    state.windPhase = "GUST";
+    state.windTimer = 8;
+    state.waterLevel = 0;
+    state.displayWaterLevel = 0;
+    state.waterTimer = state.wave >= 2 ? 15 : 20;
+    state.waterWavePhase = 0;
     state.enemiesToSpawn = 5 + state.wave * 3;
     state.spawnTimer = 0.8;
+    state.outcomeTriggered = false;
+    state.shake = 0;
+
     bullets = [];
+    enemies = [];
+    particles = [];
+    feedbackPopup = null;
+    player.crankVelocity = 0;
     player.health = Math.min(player.maxHealth, player.health + 20);
+
     spawnLevelTargets(state.wave);
-    // Update feedback popup
-    if (feedbackPopup) {
-      feedbackPopup.life -= deltaTime;
-      if (feedbackPopup.life <= 0) {
-        feedbackPopup = null;
-      }
-    }
+    updateHUD();
+    setState(GameState.PLAYING);
+  }
 
     updateHUD();
     setState(GameState.PLAYING);
