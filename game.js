@@ -5,15 +5,24 @@
   // UI Elements
   const hud = document.getElementById("hud");
   const startOverlay = document.getElementById("startOverlay");
+  const pausedOverlay = document.getElementById("pausedOverlay");
+  const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
+
   const startBtn = document.getElementById("startBtn");
+  const resumeBtn = document.getElementById("resumeBtn");
+  const pauseMenuBtn = document.getElementById("pauseMenuBtn");
+  const nextWaveBtn = document.getElementById("nextWaveBtn");
   const restartBtn = document.getElementById("restartBtn");
+  const gameOverMenuBtn = document.getElementById("gameOverMenuBtn");
 
   const scoreEl = document.getElementById("scoreValue");
   const waveEl = document.getElementById("waveValue");
   const comboEl = document.getElementById("comboValue");
   const healthBar = document.getElementById("healthBar");
   const apertureBar = document.getElementById("apertureBar");
+  const clearedWaveEl = document.getElementById("clearedWave");
+  const levelScoreEl = document.getElementById("levelScore");
   const finalScoreEl = document.getElementById("finalScore");
   const finalWaveEl = document.getElementById("finalWave");
 
@@ -47,8 +56,15 @@
 
   window.addEventListener("keydown", (e) => {
     keys.add(e.code);
-    if (e.code === "Space" && state.running) {
+    if (e.code === "Space" && state.current === GameState.PLAYING) {
       e.preventDefault();
+    }
+    if (e.code === "Escape" || e.code === "KeyP") {
+      if (state.current === GameState.PLAYING) {
+        setState(GameState.PAUSED);
+      } else if (state.current === GameState.PAUSED) {
+        setState(GameState.PLAYING);
+      }
     }
   });
 
@@ -104,9 +120,18 @@
     mouse.down = false;
   });
 
+  // Game States
+  const GameState = Object.freeze({
+    MENU: "MENU",
+    PLAYING: "PLAYING",
+    PAUSED: "PAUSED",
+    LEVEL_COMPLETE: "LEVEL_COMPLETE",
+    GAME_OVER: "GAME_OVER",
+  });
+
   // Game State
   const state = {
-    running: false,
+    current: GameState.MENU,
     score: 0,
     wave: 1,
     combo: 1,
@@ -116,6 +141,38 @@
     enemiesToSpawn: 0,
     lastTime: 0,
   };
+
+  function setState(nextState) {
+    state.current = nextState;
+
+    startOverlay.classList.add("hidden");
+    pausedOverlay.classList.add("hidden");
+    levelCompleteOverlay.classList.add("hidden");
+    gameOverOverlay.classList.add("hidden");
+    hud.classList.add("hidden");
+
+    if (nextState === GameState.MENU) {
+      player = null;
+      bullets = [];
+      enemies = [];
+      particles = [];
+      startOverlay.classList.remove("hidden");
+    } else if (nextState === GameState.PLAYING) {
+      hud.classList.remove("hidden");
+    } else if (nextState === GameState.PAUSED) {
+      hud.classList.remove("hidden");
+      pausedOverlay.classList.remove("hidden");
+    } else if (nextState === GameState.LEVEL_COMPLETE) {
+      hud.classList.remove("hidden");
+      clearedWaveEl.textContent = state.wave;
+      levelScoreEl.textContent = state.score.toLocaleString();
+      levelCompleteOverlay.classList.remove("hidden");
+    } else if (nextState === GameState.GAME_OVER) {
+      finalScoreEl.textContent = state.score.toLocaleString();
+      finalWaveEl.textContent = state.wave;
+      gameOverOverlay.classList.remove("hidden");
+    }
+  }
 
   let player = null;
   let bullets = [];
@@ -152,20 +209,23 @@
     state.shake = 0;
     state.enemiesToSpawn = 6;
     state.spawnTimer = 0.6;
-    state.running = true;
 
     updateHUD();
-    startOverlay.classList.add("hidden");
-    gameOverOverlay.classList.add("hidden");
-    hud.classList.remove("hidden");
+    setState(GameState.PLAYING);
+  }
+
+  function startNextWave() {
+    state.wave++;
+    state.enemiesToSpawn = 5 + state.wave * 3;
+    state.spawnTimer = 0.8;
+    bullets = [];
+    player.health = Math.min(player.maxHealth, player.health + 20);
+    updateHUD();
+    setState(GameState.PLAYING);
   }
 
   function endGame() {
-    state.running = false;
-    hud.classList.add("hidden");
-    finalScoreEl.textContent = state.score.toLocaleString();
-    finalWaveEl.textContent = state.wave;
-    gameOverOverlay.classList.remove("hidden");
+    setState(GameState.GAME_OVER);
   }
 
   function updateHUD() {
@@ -272,12 +332,15 @@
   ];
 
   function update(deltaTime) {
-    // Continuously animate workshop gears
-    for (const g of gears) {
-      g.angle += g.speed * deltaTime;
+    // Continuously animate workshop gears except when paused
+    if (state.current !== GameState.PAUSED) {
+      for (const g of gears) {
+        g.angle += g.speed * deltaTime;
+      }
     }
 
-    if (!state.running) return;
+    // Gameplay updates only run during PLAYING
+    if (state.current !== GameState.PLAYING) return;
 
     // Combo decay
     if (state.comboTimer > 0) {
@@ -356,10 +419,9 @@
         state.spawnTimer = Math.max(0.25, 1.05 - state.wave * 0.06);
       }
     } else if (enemies.length === 0) {
-      state.wave++;
-      state.enemiesToSpawn = 5 + state.wave * 3;
-      state.spawnTimer = 1.0;
-      player.health = Math.min(player.maxHealth, player.health + 15);
+      updateHUD();
+      setState(GameState.LEVEL_COMPLETE);
+      return;
     }
 
     // Update bullets
@@ -634,9 +696,14 @@
   }
 
   startBtn.addEventListener("click", resetGame);
+  resumeBtn.addEventListener("click", () => setState(GameState.PLAYING));
+  pauseMenuBtn.addEventListener("click", () => setState(GameState.MENU));
+  nextWaveBtn.addEventListener("click", startNextWave);
   restartBtn.addEventListener("click", resetGame);
+  gameOverMenuBtn.addEventListener("click", () => setState(GameState.MENU));
 
-  // Initialize canvas and start render loop
+  // Initialize canvas, state, and start render loop
   resizeCanvas();
+  setState(GameState.MENU);
   requestAnimationFrame(loop);
 })();

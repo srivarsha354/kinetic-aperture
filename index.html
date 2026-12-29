@@ -60,6 +60,38 @@
       </div>
     </div>
 
+    <!-- Paused Overlay -->
+    <div id="pausedOverlay" class="overlay hidden">
+      <div class="panel">
+        <div class="badge">SYSTEM SUSPENDED</div>
+        <h2>PAUSED</h2>
+        <p class="subtitle">Core systems on standby. Press <kbd>Esc</kbd> or <kbd>P</kbd> to resume.</p>
+        <div class="button-stack">
+          <button id="resumeBtn" class="btn-primary">RESUME</button>
+          <button id="pauseMenuBtn" class="btn-secondary">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Complete Overlay -->
+    <div id="levelCompleteOverlay" class="overlay hidden">
+      <div class="panel">
+        <div class="badge">SECTOR CLEARED</div>
+        <h2>WAVE COMPLETE</h2>
+        <div class="final-stats">
+          <div class="final-stat">
+            <span class="label">WAVE CLEARED</span>
+            <span id="clearedWave" class="value">1</span>
+          </div>
+          <div class="final-stat">
+            <span class="label">CURRENT SCORE</span>
+            <span id="levelScore" class="value">0</span>
+          </div>
+        </div>
+        <button id="nextWaveBtn" class="btn-primary">NEXT WAVE</button>
+      </div>
+    </div>
+
     <!-- Game Over Overlay -->
     <div id="gameOverOverlay" class="overlay hidden">
       <div class="panel">
@@ -75,7 +107,10 @@
             <span id="finalWave" class="value">1</span>
           </div>
         </div>
-        <button id="restartBtn" class="btn-primary">REBOOT CORE</button>
+        <div class="button-stack">
+          <button id="restartBtn" class="btn-primary">REBOOT CORE</button>
+          <button id="gameOverMenuBtn" class="btn-secondary">MAIN MENU</button>
+        </div>
       </div>
     </div>
   </div>
