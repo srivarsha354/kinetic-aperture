@@ -19,6 +19,7 @@
   const scoreEl = document.getElementById("scoreValue");
   const waveEl = document.getElementById("waveValue");
   const comboEl = document.getElementById("comboValue");
+  const timerEl = document.getElementById("timerValue");
   const healthBar = document.getElementById("healthBar");
   const apertureBar = document.getElementById("apertureBar");
   const clearedWaveEl = document.getElementById("clearedWave");
@@ -151,6 +152,8 @@
     wave: 1,
     combo: 1,
     comboTimer: 0,
+    timeRemaining: 85,
+    maxTime: 85,
     shake: 0,
     spawnTimer: 0,
     enemiesToSpawn: 0,
@@ -250,6 +253,7 @@
     state.wave = 1;
     state.combo = 1;
     state.comboTimer = 0;
+    state.timeRemaining = state.maxTime;
     state.shake = 0;
     state.enemiesToSpawn = 6;
     state.spawnTimer = 0.6;
@@ -294,6 +298,7 @@
     scoreEl.textContent = state.score.toLocaleString();
     waveEl.textContent = state.wave;
     comboEl.textContent = `x${state.combo}`;
+    timerEl.textContent = `${Math.ceil(state.timeRemaining)}s`;
     healthBar.style.width = `${Math.max(0, (player.health / player.maxHealth) * 100)}%`;
     apertureBar.style.width = `${Math.max(0, (player.apertureEnergy / player.maxApertureEnergy) * 100)}%`;
   }
@@ -449,6 +454,14 @@
 
     // Gameplay updates only run during PLAYING
     if (state.current !== GameState.PLAYING) return;
+
+    // 85-second countdown timer
+    state.timeRemaining = Math.max(0, state.timeRemaining - deltaTime);
+    if (state.timeRemaining <= 0) {
+      updateHUD();
+      endGame();
+      return;
+    }
 
     // Combo decay
     if (state.comboTimer > 0) {
@@ -695,6 +708,16 @@
 
     ctx.restore();
 
+    // Gradually fade light as countdown timer decreases
+    if (state.current === GameState.PLAYING || state.current === GameState.PAUSED) {
+      const lightRatio = Math.max(0, Math.min(1, state.timeRemaining / state.maxTime));
+      const darknessAlpha = (1 - lightRatio) * 0.82;
+      if (darknessAlpha > 0.01) {
+        ctx.fillStyle = `rgba(3, 5, 12, ${darknessAlpha.toFixed(3)})`;
+        ctx.fillRect(0, 0, width, height);
+      }
+    }
+
     // Draw capture feedback popup
     if (feedbackPopup) {
       const alpha = Math.min(1, feedbackPopup.life / (feedbackPopup.maxLife * 0.4));
@@ -926,6 +949,16 @@
     }
 
     ctx.restore();
+
+    // Gradually fade light as countdown timer decreases
+    if (state.current === GameState.PLAYING || state.current === GameState.PAUSED) {
+      const lightRatio = Math.max(0, Math.min(1, state.timeRemaining / state.maxTime));
+      const darknessAlpha = (1 - lightRatio) * 0.82;
+      if (darknessAlpha > 0.01) {
+        ctx.fillStyle = `rgba(3, 5, 12, ${darknessAlpha.toFixed(3)})`;
+        ctx.fillRect(0, 0, width, height);
+      }
+    }
 
     // Draw capture feedback popup
     if (feedbackPopup) {
