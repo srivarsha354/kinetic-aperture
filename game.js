@@ -10,6 +10,7 @@
   const gameOverOverlay = document.getElementById("gameOverOverlay");
 
   const startBtn = document.getElementById("startBtn");
+  const tutorialBtn = document.getElementById("tutorialBtn");
   const resumeBtn = document.getElementById("resumeBtn");
   const pauseMenuBtn = document.getElementById("pauseMenuBtn");
   const nextWaveBtn = document.getElementById("nextWaveBtn");
@@ -162,6 +163,7 @@
     waterTimer: 20,
     waterWavePhase: 0,
     outcomeTriggered: false,
+    isTutorial: false,
     shake: 0,
     spawnTimer: 0,
     enemiesToSpawn: 0,
@@ -286,7 +288,38 @@
     setState(GameState.PLAYING);
   }
 
+  function startTutorial() {
+    player = createPlayer();
+    bullets = [];
+    enemies = [];
+    particles = [];
+    state.score = 0;
+    state.wave = 0;
+    state.combo = 1;
+    state.comboTimer = 0;
+    state.timeRemaining = 180; // Generous 3-minute tutorial timer
+    state.maxTime = 180;
+    state.windPhase = "GUST";
+    state.windTimer = 8;
+    state.waterLevel = 0;
+    state.displayWaterLevel = 0;
+    state.waterTimer = 999; // No rising water in tutorial
+    state.waterWavePhase = 0;
+    state.outcomeTriggered = false;
+    state.isTutorial = true;
+    state.shake = 0;
+    state.enemiesToSpawn = 0;
+    state.spawnTimer = 0;
+
+    spawnLevelTargets(1); // One target for tutorial
+    updateHUD();
+    setState(GameState.PLAYING);
+  }
+
   function startNextWave() {
+    state.isTutorial = false;
+    state.maxTime = 85;
+    state.timeRemaining = 85;
     state.wave++;
     state.enemiesToSpawn = 5 + state.wave * 3;
     state.spawnTimer = 0.8;
@@ -815,6 +848,30 @@
       }
     }
 
+    // Draw tutorial room instructions
+    if (state.isTutorial && state.current === GameState.PLAYING) {
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.4)";
+      ctx.lineWidth = 1.5;
+      const boxW = Math.min(460, width - 32);
+      const boxX = (width - boxW) * 0.5;
+      const boxY = height - 110;
+      ctx.fillRect(boxX, boxY, boxW, 82);
+      ctx.strokeRect(boxX, boxY, boxW, 82);
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "800 13px Segoe UI, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("TUTORIAL ROOM", width * 0.5, boxY + 24);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "600 12px Segoe UI, system-ui, sans-serif";
+      ctx.fillText("A / D: Crank   •   W / S: Open / Close Aperture", width * 0.5, boxY + 46);
+      ctx.fillText("Align Focus ≥ 85, then press SPACE to capture the target", width * 0.5, boxY + 66);
+      ctx.restore();
+    }
+
     // Draw capture feedback popup
     if (feedbackPopup) {
       const alpha = Math.min(1, feedbackPopup.life / (feedbackPopup.maxLife * 0.4));
@@ -1085,6 +1142,30 @@
       }
     }
 
+    // Draw tutorial room instructions
+    if (state.isTutorial && state.current === GameState.PLAYING) {
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.4)";
+      ctx.lineWidth = 1.5;
+      const boxW = Math.min(460, width - 32);
+      const boxX = (width - boxW) * 0.5;
+      const boxY = height - 110;
+      ctx.fillRect(boxX, boxY, boxW, 82);
+      ctx.strokeRect(boxX, boxY, boxW, 82);
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "800 13px Segoe UI, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("TUTORIAL ROOM", width * 0.5, boxY + 24);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "600 12px Segoe UI, system-ui, sans-serif";
+      ctx.fillText("A / D: Crank   •   W / S: Open / Close Aperture", width * 0.5, boxY + 46);
+      ctx.fillText("Align Focus ≥ 85, then press SPACE to capture the target", width * 0.5, boxY + 66);
+      ctx.restore();
+    }
+
     // Draw capture feedback popup
     if (feedbackPopup) {
       const alpha = Math.min(1, feedbackPopup.life / (feedbackPopup.maxLife * 0.4));
@@ -1112,6 +1193,7 @@
   }
 
   startBtn.addEventListener("click", resetGame);
+  tutorialBtn.addEventListener("click", startTutorial);
   resumeBtn.addEventListener("click", () => setState(GameState.PLAYING));
   pauseMenuBtn.addEventListener("click", () => setState(GameState.MENU));
   nextWaveBtn.addEventListener("click", startNextWave);
