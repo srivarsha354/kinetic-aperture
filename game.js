@@ -192,6 +192,7 @@
   let player = null;
   let bullets = [];
   let enemies = [];
+  let targets = [];
   let particles = [];
 
   function createPlayer() {
@@ -215,6 +216,30 @@
     };
   }
 
+  function spawnLevelTargets(wave) {
+    targets = [];
+    const count = wave === 1 ? 1 : 2;
+    const minDist = 130;
+
+    for (let i = 0; i < count; i++) {
+      let tx = width * (count === 1 ? 0.5 : i === 0 ? 0.28 : 0.72);
+      let ty = height * (count === 1 ? 0.28 : i === 0 ? 0.32 : 0.68);
+
+      // Ensure target isn't overlapping player spawn
+      if (player && Math.hypot(tx - player.x, ty - player.y) < minDist) {
+        ty = height * 0.22;
+      }
+
+      targets.push({
+        x: tx,
+        y: ty,
+        radius: 26,
+        requiredAperture: count === 1 ? 0.6 : i === 0 ? 0.3 : 0.8,
+        captured: false,
+      });
+    }
+  }
+
   function resetGame() {
     player = createPlayer();
     bullets = [];
@@ -228,6 +253,7 @@
     state.enemiesToSpawn = 6;
     state.spawnTimer = 0.6;
 
+    spawnLevelTargets(state.wave);
     updateHUD();
     setState(GameState.PLAYING);
   }
@@ -238,6 +264,7 @@
     state.spawnTimer = 0.8;
     bullets = [];
     player.health = Math.min(player.maxHealth, player.health + 20);
+    spawnLevelTargets(state.wave);
     updateHUD();
     setState(GameState.PLAYING);
   }
@@ -344,6 +371,19 @@
     const isFocused = player.apertureSpread < 0.45;
     fireBullet(player.angle, isFocused ? 860 : 640, isFocused ? 2 : 1, isFocused ? "#34d399" : "#38bdf8");
     player.fireCooldown = 0.14;
+
+    // Check silhouette targets for aperture-matched capture
+    for (const t of targets) {
+      if (t.captured) continue;
+      const apertureMatch = Math.abs(player.irisOpen - t.requiredAperture) <= 0.18;
+      if (apertureMatch) {
+        t.captured = true;
+        state.score += 250 * state.combo;
+        state.combo = Math.min(12, state.combo + 1);
+        state.comboTimer = 2.6;
+        spawnParticles(t.x, t.y, "#34d399", 18, 200);
+      }
+    }
   }
 
   // Background Workshop Gears
@@ -634,6 +674,43 @@
     }
 
     drawWorkshopBackground();
+
+    // Draw silhouette targets
+    for (const t of targets) {
+      const apertureMatch = player ? Math.abs(player.irisOpen - t.requiredAperture) <= 0.18 : false;
+      ctx.save();
+      ctx.translate(t.x, t.y);
+
+      if (t.captured) {
+        ctx.strokeStyle = "#34d399";
+        ctx.fillStyle = "rgba(52, 211, 153, 0.18)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = apertureMatch ? "#34d399" : "#fbbf24";
+        ctx.fillStyle = "rgba(15, 23, 42, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Inner required-aperture silhouette ring
+        const innerR = Math.max(4, t.radius * t.requiredAperture);
+        ctx.strokeStyle = apertureMatch ? "rgba(52, 211, 153, 0.85)" : "rgba(251, 191, 36, 0.65)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
 
     // Draw particles
     for (const p of particles) {
