@@ -20,6 +20,7 @@
   const waveEl = document.getElementById("waveValue");
   const comboEl = document.getElementById("comboValue");
   const timerEl = document.getElementById("timerValue");
+  const windEl = document.getElementById("windValue");
   const healthBar = document.getElementById("healthBar");
   const apertureBar = document.getElementById("apertureBar");
   const clearedWaveEl = document.getElementById("clearedWave");
@@ -154,6 +155,8 @@
     comboTimer: 0,
     timeRemaining: 85,
     maxTime: 85,
+    windPhase: "GUST",
+    windTimer: 8,
     shake: 0,
     spawnTimer: 0,
     enemiesToSpawn: 0,
@@ -254,6 +257,8 @@
     state.combo = 1;
     state.comboTimer = 0;
     state.timeRemaining = state.maxTime;
+    state.windPhase = "GUST";
+    state.windTimer = 8;
     state.shake = 0;
     state.enemiesToSpawn = 6;
     state.spawnTimer = 0.6;
@@ -299,6 +304,8 @@
     waveEl.textContent = state.wave;
     comboEl.textContent = `x${state.combo}`;
     timerEl.textContent = `${Math.ceil(state.timeRemaining)}s`;
+    windEl.textContent = state.windPhase;
+    windEl.style.color = state.windPhase === "GUST" ? "#34d399" : "#fbbf24";
     healthBar.style.width = `${Math.max(0, (player.health / player.maxHealth) * 100)}%`;
     apertureBar.style.width = `${Math.max(0, (player.apertureEnergy / player.maxApertureEnergy) * 100)}%`;
   }
@@ -475,10 +482,18 @@
       state.shake = Math.max(0, state.shake - deltaTime * 28);
     }
 
-    // A / D for mechanical crank with momentum
-    const crankAccel = 10.5;
-    const maxCrankSpeed = 6.5;
-    const crankFriction = 0.92;
+    // Alternating wind GUST / LULL phases
+    state.windTimer -= deltaTime;
+    if (state.windTimer <= 0) {
+      state.windPhase = state.windPhase === "GUST" ? "LULL" : "GUST";
+      state.windTimer = 8;
+    }
+
+    // A / D for mechanical crank with momentum (affected by wind phase)
+    const isGust = state.windPhase === "GUST";
+    const crankAccel = isGust ? 10.5 * 1.45 : 10.5 * 0.65;
+    const maxCrankSpeed = isGust ? 7.5 : 5.0;
+    const crankFriction = isGust ? 0.94 : 0.85;
     let cranking = false;
 
     if (keys.has("KeyA") || keys.has("ArrowLeft")) {
@@ -503,8 +518,8 @@
 
     player.angle += player.crankVelocity * deltaTime;
 
-    // W / S to open / close mechanical iris blades (speed connected to crank momentum)
-    const baseIrisSpeed = 0.45;
+    // W / S to open / close mechanical iris blades (speed connected to crank momentum + wind)
+    const baseIrisSpeed = isGust ? 0.6 : 0.4;
     const crankBoost = Math.abs(player.crankVelocity) * 0.25;
     const irisSpeed = baseIrisSpeed + crankBoost;
 
